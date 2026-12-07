@@ -40,3 +40,13 @@ for (const [want, t] of more) { const a = assess(t); const got = a.kind === 'job
 console.log('extra ' + ok2 + '/' + more.length);
 const seekerCase = assess("Know anyone hiring a Technical Content Writer? 👇 I have 3 years of experience in SaaS docs. Reach me at me.writer@gmail.com");
 console.log('seeker-case: ' + (seekerCase.kind === 'seeker' ? 'ok' : 'FAIL ' + seekerCase.kind));
+const gigs = [
+ ['gig', "Looking for a no-code automation partner for my upcoming projects! Someone who enjoys building automations using n8n, Make, Zapier. DM me."],
+ ['gig', "Need someone who can build an n8n workflow to sync our CRM with Google Sheets. Paid project, 2 weeks. Message me."],
+ ['gig', "Hiring a freelance GTM engineer (contract, 3 months) to set up Clay + HubSpot outbound. Email founders@acme.io"],
+ ['nogig', "Our team is hiring a Senior Technical Writer. Apply: https://acme.com/jobs/tw"],
+ ['nogig', "#OpenToWork Freelance n8n developer looking for projects."],
+];
+let g = 0;
+for (const [want, t] of gigs) { const a = assess(t); const got = a.kind === 'job' && a.gig ? 'gig' : 'nogig'; g += got === want; console.log((got === want ? 'ok  ' : 'FAIL') + ' ' + want + ' -> ' + got + ' ' + (a.level || a.kind) + ' ' + (a.flags || []).map(f => f.words).join('|')); }
+console.log('gigs ' + g + '/' + gigs.length);

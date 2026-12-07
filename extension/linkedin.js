@@ -1,4 +1,4 @@
-// Greenlight for LinkedIn, v0.9.
+// Greenlight for LinkedIn, v0.9.1.
 // For job seekers: find the real openings in your feed, see the fake ones for what they are,
 // and let everything else get out of the way. One quiet layer instead of four extensions.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -35,6 +35,8 @@
 
   // ---------- What a post is ----------
   const HIRING = /(we'?re|we are|is|are|am|i'?m) hiring|\bhiring\b(?!\s+(manager|process|freeze|is|was|has|managers))|#hiring|\bopen (roles?|positions?|reqs?)\b|\bopenings?\b|\bvacanc\w*|\bjob (opening|alert)s?\b|\bapply (here|now|via|at|through|on|using)\b|\b(send|share|mail|email) (your |me your |us your )?(cv|resume|profile)s?\b|\bwalk-?in (drive|interview)s?\b|\binternships?\b|\bjoin (our|my) team\b|\blooking for (a|an) [\w /-]{2,40}?(engineer|developer|writer|designer|analyst|manager|intern|lead|specialist|executive|associate|consultant|scientist|architect|marketer|editor|recruiter|freelancer|contractor)s?\b/i;
+  // Freelance gigs: someone wants work done, not a full-time hire.
+  const GIG = /\bfreelanc\w*|\bcontract (role|position|basis|project|work)\b|\bon (a )?contract\b|\bpaid (gig|project|work)\b|\bgig\b|\bproject[- ]based\b|\b(looking for|need|seeking|want to hire|hiring) (a |an |some )?([\w.-]+\s){0,3}?(expert|partner|freelancer|contractor|consultant|specialist|builder|agency)s?\b|\b(need|looking for) (someone|somebody|help) (who can|to) (build|set up|setup|automate|create|fix)\b/i;
   const SEEKER = /#open\s?to\s?work|\bopen to work\b|\bi('?m| am) (actively |currently )?(looking|seeking) (for )?(a |new |my next )?(job|role|position|opportunit)|\bseeking (new )?(job )?opportunit|\bhelp me find\b|\b(i was|i got|recently) laid off\b|\bmy last day at\b|\b(know|knows) (anyone|someone|of anyone) (who'?s |who is |that'?s )?hiring\b|\bany(one)? (leads|referrals?) (for|would)\b/i;
   const STARTED = /\b(started|starting) a new (position|role|job)\b|\bhappy to share (that )?i('?ve| have) (started|joined)\b|\b(thrilled|excited|happy|delighted|humbled) to (announce|share) (that )?i('?ve| have)? ?(joined|started|accepted)\b/i;
   const PERSONAL_MAIL = /@(gmail|yahoo|outlook|hotmail|rediffmail|ymail|protonmail|proton|icloud)\./i;
@@ -91,7 +93,8 @@
     if (STARTED.test(text) && !saysHiring) return { kind: 'other' };
     // Scams often never say "hiring" ("Earn ₹2,000 a day", "Paid referral available"), so they count when they talk about work.
     const scammy = FLAGS.some(([k, re]) => k === 'scam' && re.test(text)) && /\b(jobs?|work from home|wfh|referrals?|vacanc\w*|salary|placements?|hiring|internships?|offer letter|part[- ]time)\b/i.test(text);
-    if (!HIRING.test(text) && !scammy) return { kind: 'other' };
+    const gig = GIG.test(text) && !SEEKER.test(text);
+    if (!HIRING.test(text) && !scammy && !gig) return { kind: 'other' };
 
     const d = details(text);
     const flags = [];
@@ -107,6 +110,8 @@
     const canApply = !!(realLink || realMail || extra.jobLink);
     if (!urls.length && !mails.length && !extra.jobLink) flags.push({ k: 'check', words: 'no way to apply in the post' });
 
+    // For gigs, "DM me", a personal email or no apply link is normal, not a warning.
+    if (gig) for (let i = flags.length - 1; i >= 0; i--) if (flags[i].k === 'check') flags.splice(i, 1);
     const pressure = LEADGEN.filter(([re]) => re.test(text)).map(([, w]) => w);
     if (pressure.length >= 3) flags.push({ k: 'fake', words: 'reads like a lead-gen post (' + pressure.slice(0, 4).join(', ') + ')', lead: true });
 
@@ -121,7 +126,7 @@
     const missing = [];
     if (!d.pay) missing.push('salary');
     if (!d.place) missing.push('location');
-    return { kind: 'job', level, flags, missing, d, canApply, applyHref: canApply || mails.length ? applyHref : '', applyWord };
+    return { kind: 'job', gig, level, flags, missing, d, canApply, applyHref: canApply || mails.length ? applyHref : '', applyWord };
   }
 
   // ---------- Memory: has this job been posted again and again? ----------
@@ -261,6 +266,7 @@
       const bad = a.level === 'scam' || a.level === 'fake';
       const line = el('div', 'gl-job');
       line.append(el('span', 'gl-verdict gl-v-' + a.level, VERDICT[a.level]));
+      if (a.gig && !bad) line.append(el('span', 'gl-gig', 'Freelance'));
       if (!bad && r.fits && r.fits.length && wantWords().length) line.append(el('span', 'gl-fits', 'Fits you'));
       if (!bad && a.canApply && a.applyHref) {
         const link = el('a', 'gl-apply', a.applyWord);
@@ -272,7 +278,7 @@
       if (!bad && parts.length) top.append(el('div', 'gl-facts', parts.join('  ·  ')));
 
       const notes = a.flags.map(f => f.words);
-      if (a.missing.length && a.level !== 'scam' && a.level !== 'fake') notes.push('no ' + a.missing.join(' or '));
+      if (!a.gig && a.missing.length && a.level !== 'scam' && a.level !== 'fake') notes.push('no ' + a.missing.join(' or '));
       const age = ageDays(post);
       if (age != null && age >= 14) notes.push(Math.round(age / 7) + ' weeks old, may be filled');
       if (first || !post.dataset.glFp) {

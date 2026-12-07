@@ -24,6 +24,7 @@
 .gl-job { display: flex; align-items: baseline; gap: 10px; }
 .gl-facts { margin-top: 3px; color: rgba(0,0,0,.9); font-weight: 600; }
 .gl-fits { color: #1f7a4d; font-weight: 600; }
+.gl-gig { font-weight: 700; color: #fff; background: #1f4f7a; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
 .gl-apply {
   margin-left: auto; color: #1f7a4d !important; font-weight: 600; text-decoration: none !important;
 }
