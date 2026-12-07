@@ -8,7 +8,7 @@ const cases = [
  ['scam', "Work from home job! Earn ₹2,000 per day. No experience needed. Registration fee ₹499 only. Join our Telegram group: t.me/jobs_daily_99"],
  ['check', "Hiring a Technical Writer (1–2 yrs) for our Pune office. DM me or send your resume to sneha.hr.jobs@gmail.com"],
  ['seeker', "#OpenToWork I was laid off last week. Looking for technical writing roles in Bangalore. Any leads appreciated."],
- ['other', "Thrilled to announce I've started a new position as Senior Manager at Infosys! Grateful for the journey."],
+ ['news', "Thrilled to announce I've started a new position as Senior Manager at Infosys! Grateful for the journey."],
  ['other', "Hiring is broken. Recruiters ghost candidates and nobody talks about it. Agree?"],
  ['other', "My CTC went from 6 LPA to 20 LPA in 3 years. Here is what I learned about negotiating."],
  ['check', "We're hiring SDE-2 at Flipkart! Apply here: https://flipkartcareers.com/sde2 . Comment 'interested' for visibility 🙌"],
@@ -50,3 +50,22 @@ const gigs = [
 let g = 0;
 for (const [want, t] of gigs) { const a = assess(t); const got = a.kind === 'job' && a.gig ? 'gig' : 'nogig'; g += got === want; console.log((got === want ? 'ok  ' : 'FAIL') + ' ' + want + ' -> ' + got + ' ' + (a.level || a.kind) + ' ' + (a.flags || []).map(f => f.words).join('|')); }
 console.log('gigs ' + g + '/' + gigs.length);
+
+// v0.11: posts about hiring are not openings. None of these may get a job verdict, in any bucket.
+const { classify, state } = window.__glAPI;
+const notJobs = [
+ "If you're hiring your first GTM engineer, give them two weeks to read before they build anything. The first month decides the next year.",
+ "Hiring your first automation person? Ask them what happens when a step fails at 3am. If they don't mention retries and alerts, keep looking.",
+ "Most founders can scale outbound without hiring a team of ten. Build the engine first, then hire someone to run it.",
+ "After 9 years I stepped away from my role to care for my family. I'm looking for operations roles now. If your team is hiring, please share a referral.",
+ "Freshers keep paying fees for internships that teach nothing. Companies, please stop charging students to learn. This has to change.",
+ "Save this for your next n8n hire: 7 questions I ask every automation developer before I give them access to production.",
+];
+let nj = 0;
+for (const t of notJobs) {
+  const r = classify(t, {});
+  const okNJ = !['job', 'opening'].includes(r.show);
+  nj += okNJ;
+  console.log((okNJ ? 'ok  ' : 'FAIL') + ' not-a-job -> ' + r.cat + ' / ' + r.show + ' / ' + r.why + '  :: ' + t.slice(0, 60));
+}
+console.log('not-jobs ' + nj + '/' + notJobs.length);

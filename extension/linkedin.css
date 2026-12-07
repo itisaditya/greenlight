@@ -1,5 +1,5 @@
-/* Greenlight for LinkedIn, v0.10. Native to LinkedIn, with one strong idea: four buckets you can tap. */
-.gl-bar, .gl-top, .gl-fold { font-family: inherit; -webkit-font-smoothing: antialiased; }
+/* Greenlight for LinkedIn, v0.11. Native to LinkedIn: four buckets you can tap, and one line on every post saying why. */
+.gl-bar, .gl-top, .gl-fold, .gl-tail { font-family: inherit; -webkit-font-smoothing: antialiased; }
 
 /* ---------- The bar ---------- */
 .gl-bar {
@@ -76,19 +76,26 @@
 .gl-go:hover { background: #17603c; }
 .gl-alt-note { font-size: 13px; color: rgba(0,0,0,.5); margin-top: 8px; }
 
-/* ---------- Folded posts (outside the chosen bucket) ---------- */
+/* ---------- Folded posts (outside the chosen bucket): one slim row each, never hidden outright ---------- */
 .gl-folded > *:not(.gl-fold) { display: none !important; }
-.gl-tucked { display: none !important; }
-.gl-fold { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 13px; color: rgba(0,0,0,.5); }
-.gl-fold-n { color: rgba(0,0,0,.7); font-weight: 600; }
+.gl-fold { display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 13px; color: rgba(0,0,0,.55); }
+.gl-fold-cat { font-weight: 700; white-space: nowrap; }
+.gl-fold-cat::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.gl-fc-apply { color: #1f7a4d; }
+.gl-fc-gigs { color: #2b59c3; }
+.gl-fc-read { color: #b26a00; }
+.gl-fc-noise { color: #6b6b6b; }
 .gl-fold-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gl-fold-open { margin-left: auto; }
+
+/* Room to keep scrolling while one bucket is showing */
+.gl-tail { min-height: 75vh; padding: 18px 16px; text-align: center; font-size: 13px; color: rgba(0,0,0,.45); }
 
 /* ---------- On a post ---------- */
 .gl-top { padding: 12px 16px 0; font-size: 13px; line-height: 1.4; }
 .gl-job { display: flex; align-items: baseline; gap: 10px; }
 .gl-verdict { font-weight: 700; white-space: nowrap; }
-.gl-verdict::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.gl-verdict::before, .gl-l-name::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
 .gl-v-real { color: #1f7a4d; }
 .gl-v-check { color: #9a6700; }
 .gl-v-fake, .gl-v-scam { color: #b42318; }
@@ -102,7 +109,14 @@
 .gl-notes { margin-top: 4px; color: rgba(0,0,0,.6); }
 .gl-n-check { color: #7a5200; }
 .gl-n-fake, .gl-n-scam { color: #b42318; }
-.gl-catch { color: #8a4b2a; }
+
+/* The one line every other post gets: bucket, then why */
+.gl-line { color: rgba(0,0,0,.55); }
+.gl-l-name { font-weight: 700; white-space: nowrap; }
+.gl-l-why::before { content: " · "; }
+.gl-l-read .gl-l-name { color: #b26a00; }
+.gl-l-noise .gl-l-name { color: #6b6b6b; }
+.gl-l-bait .gl-l-name, .gl-l-bait .gl-l-why { color: #b42318; }
 
 @media (max-width: 560px) {
   .gl-chips { grid-template-columns: repeat(2, 1fr); }
