@@ -1,0 +1,42 @@
+globalThis.window = globalThis; window.__glProbe = true;
+require('./extension/engine.js');
+require('./extension/linkedin.js');
+const { assess } = window.__glAPI;
+const cases = [
+ ['real', "We're hiring a Technical Writer (2+ yrs) in Bangalore. 14–18 LPA, hybrid. API docs, OpenAPI, Git. Apply: https://razorpay.com/jobs/tw-12 before 20 Dec."],
+ ['fake', "Hiring alert 🚨 TCS, Infosys, Wipro hiring freshers. 50+ openings! Comment 'Interested' and follow me, I'll DM you the referral link. #hiring #freshers"],
+ ['scam', "Work from home job! Earn ₹2,000 per day. No experience needed. Registration fee ₹499 only. Join our Telegram group: t.me/jobs_daily_99"],
+ ['check', "Hiring a Technical Writer (1–2 yrs) for our Pune office. DM me or send your resume to sneha.hr.jobs@gmail.com"],
+ ['seeker', "#OpenToWork I was laid off last week. Looking for technical writing roles in Bangalore. Any leads appreciated."],
+ ['other', "Thrilled to announce I've started a new position as Senior Manager at Infosys! Grateful for the journey."],
+ ['other', "Hiring is broken. Recruiters ghost candidates and nobody talks about it. Agree?"],
+ ['other', "My CTC went from 6 LPA to 20 LPA in 3 years. Here is what I learned about negotiating."],
+ ['check', "We're hiring SDE-2 at Flipkart! Apply here: https://flipkartcareers.com/sde2 . Comment 'interested' for visibility 🙌"],
+ ['scam', "Paid referral available for Amazon, Google, Microsoft. ₹2,999 per referral. DM me."],
+ ['check', "We are hiring interns for our marketing team. Fill this form: https://forms.gle/abc123 Stipend 15k/month, Remote."],
+ ['real', "Looking for a data analyst with 1–3 yrs of experience. SQL, Excel, Power BI. Remote, India. Send your CV to neha@hirewell.in."],
+ ['scam', "Urgent hiring! Data entry job, salary ₹45,000 per month, no interview needed. Pay ₹999 documentation charges to confirm your slot."],
+ ['fake', "We're hiring for 20 roles at a top MNC! Make sure you follow me so I can DM you the details. Comment YES."],
+ ['check', "Our team is hiring a Product Designer in Hyderabad. WhatsApp your CV to +91 98765 43210."],
+ ['other', "As a hiring manager, here are 5 resume mistakes I see every day."],
+];
+let ok = 0;
+for (const [want, t] of cases) {
+  const a = assess(t);
+  const got = a.kind === 'job' ? a.level : a.kind;
+  const pass = got === want; ok += pass;
+  console.log((pass ? 'ok  ' : 'FAIL') + ' want=' + want.padEnd(6) + ' got=' + got.padEnd(6) + ' ' + (a.flags ? a.flags.map(f => f.words).join(' | ') : '') + (a.d ? '  [' + [a.d.role, a.d.place, a.d.pay, a.d.exp].filter(Boolean).join(' · ') + ']' : '') + '  :: ' + t.slice(0, 60));
+}
+console.log(ok + '/' + cases.length);
+const more = [
+ ['fake', "WORK FROM HOME / REMOTE JOBS / FRESHERS CAN APPLY Urgent Hiring !!! Qualification:- Graduation. Interested candidates can WhatsApp us. Apply: https://lnkd.in/gXyZ12"],
+ ['fake', "🚀 URGENT HIRING – WORK FROM HOME OPPORTUNITY We are actively hiring for a USA-based company. Income ₹35,000 per month. Comment 'interested' with your city. https://lnkd.in/abc"],
+ ['fake', "𝗨𝗿𝗴𝗲𝗻𝘁 𝗛𝗶𝗿𝗶𝗻𝗴 𝗳𝗼𝗿 𝗳𝗿𝗲𝘀𝗵𝗲𝗿𝘀. Comment 'Interested' and follow me for the link."],
+ ['real', "Hybrid role, Bangalore. We're hiring a Senior Technical Writer (5+ yrs). Apply: https://lnkd.in/careers-tw"],
+ ['real', "Remote, part-time. We're hiring a freelance technical writer for API docs. Send your CV to jobs@docsmith.io and mention WhatsApp number."],
+];
+let ok2 = 0;
+for (const [want, t] of more) { const a = assess(t); const got = a.kind === 'job' ? a.level : a.kind; ok2 += got === want; console.log((got === want ? 'ok  ' : 'FAIL') + ' want=' + want + ' got=' + got + ' ' + (a.flags || []).map(f => f.words).join(' | ')); }
+console.log('extra ' + ok2 + '/' + more.length);
+const seekerCase = assess("Know anyone hiring a Technical Content Writer? 👇 I have 3 years of experience in SaaS docs. Reach me at me.writer@gmail.com");
+console.log('seeker-case: ' + (seekerCase.kind === 'seeker' ? 'ok' : 'FAIL ' + seekerCase.kind));
