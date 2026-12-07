@@ -1,4 +1,4 @@
-// Greenlight for LinkedIn, v0.9.2.
+// Greenlight for LinkedIn, v0.10.
 // For job seekers: find the real openings in your feed, see the fake ones for what they are,
 // and let everything else get out of the way. One quiet layer instead of four extensions.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -20,7 +20,7 @@
   };
   const KEY = 'glLinkedIn9', JOBS = 'glJobsSeen9';
 
-  let state = { mode: null, want: '', learned: {} }; // mode: 'jobs' | 'browse'
+  let state = { mode: null, want: '', pick: null, learned: {} }; // pick: which bucket the feed shows
   let seenJobs = {};                                    // job fingerprint -> { first: ms, days: ['YYYY-MM-DD'] }
   let asking = false;
   const save = () => store.set(KEY, state);
@@ -107,8 +107,13 @@
     const realMail = mails.find(m => !PERSONAL_MAIL.test(m));
     const applyHref = realLink || extra.jobLink || (realMail ? 'mailto:' + realMail : (mails[0] ? 'mailto:' + mails[0] : ''));
     const applyWord = realLink ? 'Apply' : extra.jobLink ? 'View job' : 'Email CV';
-    const canApply = !!(realLink || realMail || extra.jobLink);
-    if (!urls.length && !mails.length && !extra.jobLink) flags.push({ k: 'check', words: 'no way to apply in the post' });
+    // Ways to apply that aren't a link or email in the text
+    const inComments = /\b(apply |job )?link (is )?(in|below in) (the )?(first )?comments?\b|\blink in (the )?comments?\b|\bcheck (the )?(first )?comments? for (the )?(link|details)\b/i.test(text);
+    const careersPage = /\b(job|req(uisition)?|position) ?(id|code)\b|\b(apply|available) (on|through|via|at) (our|the|their|its) (website|careers?( page| site| portal)?|portal)\b|\bcareers? (page|site|portal)\b/i.test(text);
+    const contact = /\b(send|share|drop|mail|email) (me |us )?(your )?(updated )?(cv|resume|profile)s?\b(?! (in|below) (the )?comments?)|\breach out (to me|directly)?\b|\bconnect with me\b|\bi ?('ll|will|can) refer\b|\b(dm|inbox|message) me\b/i.test(text);
+    const canApply = !!(realLink || realMail || extra.jobLink || inComments || careersPage);
+    const canAct = canApply || contact;
+    if (!urls.length && !mails.length && !extra.jobLink && !inComments && !careersPage && !contact) flags.push({ k: 'check', words: 'no way to apply in the post' });
 
     // For gigs, "DM me", a personal email or no apply link is normal, not a warning.
     if (gig) for (let i = flags.length - 1; i >= 0; i--) if (flags[i].k === 'check') flags.splice(i, 1);
@@ -118,7 +123,7 @@
     let level = 'real';
     if (flags.some(f => f.k === 'scam')) level = 'scam';
     else if (flags.some(f => f.lead)) level = 'fake';
-    else if (flags.some(f => f.k === 'fake')) level = canApply ? 'check' : 'fake'; // a real link outweighs comment-bait
+    else if (flags.some(f => f.k === 'fake')) level = (realLink || realMail || extra.jobLink) ? 'check' : 'fake'; // a real link outweighs comment-bait
     else if (flags.some(f => f.k === 'check')) level = 'check';
     const order = { scam: 0, fake: 1, check: 2 };
     flags.sort((a, b) => order[a.k] - order[b.k]);
@@ -126,7 +131,8 @@
     const missing = [];
     if (!d.pay) missing.push('salary');
     if (!d.place) missing.push('location');
-    return { kind: 'job', gig, level, flags, missing, d, canApply, applyHref: canApply || mails.length ? applyHref : '', applyWord };
+    const routeNote = !(realLink || realMail || extra.jobLink) ? (inComments ? 'apply link is in the comments' : careersPage ? 'apply on their careers page' : '') : '';
+    return { kind: 'job', gig, level, flags, missing, d, canApply, canAct, routeNote, applyHref: (realLink || realMail || extra.jobLink || mails.length) ? applyHref : '', applyWord };
   }
 
   // ---------- Memory: has this job been posted again and again? ----------
@@ -212,66 +218,61 @@
   const wantWords = () => state.want.split(/[,;]+|\s+in\s+|\s+at\s+/i).map(w => w.trim()).filter(w => w.length > 1);
   const fitsWant = text => wantWords().filter(w => text.toLowerCase().includes(w.toLowerCase()));
 
-  // Decide what to do with one post: { show: 'good'|'plain'|'fold', why, a (assessment), fits, catch }
-  function decide(text, post) {
+  // ---------- Four buckets: Apply, Gigs, Worth reading, Noise ----------
+  const CATS = [
+    ['apply', 'Apply'],
+    ['gigs', 'Gigs'],
+    ['read', 'Worth reading'],
+    ['noise', 'Noise'],
+  ];
+  const fitsOK = text => !wantWords().length || fitsWant(text).length > 0;
+
+  // Returns { cat, why, a (job assessment), catch }
+  function sort(text, post) {
     const a = assess(text, post ? linksOf(post) : {});
     if (a.kind === 'job') {
-      const fits = fitsWant(text);
-      if (a.level === 'scam') return { show: 'fold', why: 'scam signs', a };
-      if (a.level === 'fake') return { show: 'fold', why: 'bait', a };
-      // Jobs mode answers one question: can I act on this? Talking about hiring isn't an opening.
-      const noRoute = a.flags.some(f => /no way to apply/.test(f.words)) && !a.flags.some(f => /DM/.test(f.words));
-      if (state.mode === 'jobs' && !a.gig && noRoute) return { show: 'fold', why: 'no way to apply', a };
-      if (state.mode === 'jobs' && wantWords().length && !fits.length) return { show: 'fold', why: 'other roles', a };
-      return { show: a.level === 'real' ? 'good' : 'plain', a, fits };
+      if (a.level === 'scam') return { cat: 'noise', why: 'scam signs', a };
+      if (a.level === 'fake') return { cat: 'noise', why: 'bait', a };
+      const fits = fitsOK(text);
+      if (a.gig) return fits ? { cat: 'gigs', a } : { cat: 'noise', why: 'other work', a };
+      if (a.canAct) return fits ? { cat: 'apply', a } : { cat: 'noise', why: 'other roles', a };
+      return fits ? { cat: 'read', why: 'hiring talk, no way to apply', a } : { cat: 'noise', why: 'not your field', a };
     }
-    if (state.mode === 'jobs') return { show: 'fold', why: a.kind === 'seeker' ? 'people looking for work' : 'not a job' };
-    if (a.kind === 'seeker') return { show: 'plain' };
-
+    if (a.kind === 'seeker') return { cat: 'noise', why: 'people looking for work' };
     const j = judge(text);
     const k = catchLine(text);
-    const L = state.learned.browse || {};
-    const nudge = keywords(text).reduce((s, w) => s + (L[w] || 0), 0);
-    let level = j.signal;
-    if (nudge >= 2) level = level === 'red' ? 'yellow' : 'green';
-    if (k && level !== 'green') level = 'red';
-    if (level === 'red') return { show: 'fold', why: k ? 'bait' : (j.giveaways[0] || 'filler').replace(/^ends with /, ''), catch: k };
-    return { show: level === 'green' ? 'good' : 'plain', catch: k };
+    if (k) return { cat: 'noise', why: 'bait', catch: k };
+    if (j.signal === 'red') return { cat: 'noise', why: 'filler' };
+    if (wantWords().length) return fitsWant(text).length ? { cat: 'read' } : { cat: 'noise', why: 'not your field' };
+    return j.signal === 'green' ? { cat: 'read' } : { cat: 'noise', why: 'little to it' };
   }
 
   // ---------- Drawing ----------
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(cls, text, fn) { const b = el('button', cls, text); b.type = 'button'; b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(e); }; return b; }
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
   const VERDICT = { real: 'Real opening', check: 'Check first', fake: 'Bait', scam: 'Scam signs' };
   const done = new WeakMap();
-  function clear(post) {
-    post.querySelectorAll(':scope > .gl-top, :scope > .gl-fold').forEach(n => n.remove());
-    post.classList.remove('gl-good', 'gl-folded', 'gl-tucked');
-  }
 
   function mark(post) {
     const text = postText(post);
-    const sig = text + '|' + state.mode + '|' + state.want;
+    const sig = text + '|' + state.want;
     if (!text || done.get(post) === sig) return;
     const first = !done.has(post);
     done.set(post, sig);
-    clear(post);
-    const r = decide(text, post);
-    post.dataset.glShow = r.show;
+    post.querySelectorAll(':scope > .gl-top').forEach(n => n.remove());
+    const r = sort(text, post);
+    post.dataset.glCat = r.cat;
     post.dataset.glWhy = r.why || '';
-    post.dataset.glJob = r.a?.kind === 'job' ? r.a.level : '';
-    if (r.show === 'good') post.classList.add('gl-good');
 
     const top = el('div', 'gl-top');
     if (r.a?.kind === 'job') {
-      const a = r.a, d = a.d;
-      const bad = a.level === 'scam' || a.level === 'fake';
+      const a = r.a, d = a.d, bad = a.level === 'scam' || a.level === 'fake';
       const line = el('div', 'gl-job');
       line.append(el('span', 'gl-verdict gl-v-' + a.level, VERDICT[a.level]));
       if (a.gig && !bad) line.append(el('span', 'gl-gig', 'Freelance'));
-      if (!bad && r.fits && r.fits.length && wantWords().length) line.append(el('span', 'gl-fits', 'Fits you'));
-      if (!bad && a.canApply && a.applyHref) {
+      if (!bad && a.applyHref) {
         const link = el('a', 'gl-apply', a.applyWord);
         link.href = a.applyHref; link.target = '_blank'; link.rel = 'noopener';
         line.append(link);
@@ -279,16 +280,12 @@
       top.append(line);
       const parts = [d.role, d.place, d.pay, d.exp].filter(Boolean);
       if (!bad && parts.length) top.append(el('div', 'gl-facts', parts.join('  ·  ')));
-
       const notes = a.flags.map(f => f.words);
-      if (!a.gig && a.missing.length && a.level !== 'scam' && a.level !== 'fake') notes.push('no ' + a.missing.join(' or '));
+      if (a.routeNote) notes.unshift(a.routeNote);
+      if (!a.gig && a.missing.length && !bad) notes.push('no ' + a.missing.join(' or '));
       const age = ageDays(post);
       if (age != null && age >= 14) notes.push(Math.round(age / 7) + ' weeks old, may be filled');
-      if (first || !post.dataset.glFp) {
-        const fp = fingerprint(d, text);
-        post.dataset.glFp = fp;
-        remember(fp);
-      }
+      if (first || !post.dataset.glFp) { post.dataset.glFp = fingerprint(d, text); remember(post.dataset.glFp); }
       const mem = seenJobs[post.dataset.glFp];
       if (mem && mem.days.length >= 3) notes.push('seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + ' (repeat posts can mean a ghost job)');
       else if (mem && mem.days.length === 2) notes.push('seen before, on ' + shortDate(mem.first));
@@ -296,64 +293,59 @@
     } else if (r.catch) {
       top.append(el('div', 'gl-catch', r.catch));
     }
-    if (r.show === 'fold' && !post.dataset.glOpened) {
-      post.classList.add('gl-folded');
-      if (top.childNodes.length) post.prepend(top);
-      return;
-    }
     if (top.childNodes.length) post.prepend(top);
   }
-  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-  // Consecutive folded posts collapse into a single quiet row.
+  // Posts outside the chosen bucket fold into quiet rows; runs of them become one row.
   function group() {
     const posts = feedPosts();
-    posts.forEach(p => { p.querySelectorAll(':scope > .gl-fold').forEach(n => n.remove()); p.classList.remove('gl-tucked'); });
+    posts.forEach(p => { p.querySelectorAll(':scope > .gl-fold').forEach(n => n.remove()); p.classList.remove('gl-tucked', 'gl-folded'); });
+    const pick = state.pick;
     let run = [];
     const flush = () => {
       if (!run.length) return;
       const head = run[0];
       run.slice(1).forEach(p => p.classList.add('gl-tucked'));
-      const reasons = [...new Set(run.map(p => p.dataset.glWhy).filter(Boolean))];
-      const danger = reasons.filter(r => r === 'scam signs' || r === 'bait');
-      const row = el('div', 'gl-fold' + (danger.length ? ' gl-fold-danger' : ''));
-      row.append(el('span', 'gl-fold-n', run.length === 1 ? '1 post folded' : run.length + ' posts folded'));
-      const ordered = danger.concat(reasons.filter(r => !danger.includes(r))).slice(0, 3);
-      if (ordered.length) row.append(el('span', 'gl-fold-why', ordered.join(', ')));
+      const names = [...new Set(run.map(p => (CATS.find(c => c[0] === p.dataset.glCat) || [, ''])[1]).filter(Boolean))];
+      const row = el('div', 'gl-fold');
+      row.append(el('span', 'gl-fold-n', run.length === 1 ? '1 post' : run.length + ' posts'));
+      row.append(el('span', 'gl-fold-why', 'in ' + names.join(', ')));
       const members = run.slice();
-      row.append(btn('gl-fold-open', 'Show', () => {
-        members.forEach(p => { p.dataset.glOpened = '1'; if (state.mode === 'browse' && !p.dataset.glJob) teach(postText(p), 1); done.delete(p); mark(p); });
-        group();
-      }));
+      row.append(btn('gl-fold-open', 'Show', () => { members.forEach(p => { p.dataset.glOpened = '1'; }); group(); }));
       head.prepend(row);
       run = [];
     };
-    posts.forEach(p => { if (p.classList.contains('gl-folded')) run.push(p); else flush(); });
+    posts.forEach(p => {
+      const out = pick && p.dataset.glCat && p.dataset.glCat !== pick && !p.dataset.glOpened;
+      if (out) { p.classList.add('gl-folded'); run.push(p); } else flush();
+    });
     flush();
     count();
     saveJobs();
   }
 
-  // Opening something it folded is the only feedback it needs.
-  function teach(text, d) {
-    state.learned.browse = state.learned.browse || {};
-    for (const w of keywords(text)) state.learned.browse[w] = Math.max(-3, Math.min(3, (state.learned.browse[w] || 0) + d));
-    save();
-  }
-
-  // ---------- The bar: one question, once ----------
-  let bar;
+  // ---------- The bar ----------
+  let bar, last = {};
   function count() {
     if (!bar || asking) return;
-    const posts = feedPosts();
-    const n = s => posts.filter(p => p.dataset.glJob === s && !p.classList.contains('gl-folded')).length;
-    const folded = posts.filter(p => p.classList.contains('gl-folded')).length;
-    const bits = [];
-    if (n('real')) bits.push(n('real') + ' real');
-    if (n('check')) bits.push(n('check') + ' to check');
-    if (folded) bits.push(folded + ' folded');
-    const c = bar.querySelector('.gl-bar-count');
-    if (c) c.textContent = bits.join(' · ');
+    const posts = feedPosts().filter(p => p.dataset.glCat);
+    for (const [key] of CATS) {
+      const n = posts.filter(p => p.dataset.glCat === key).length;
+      const chip = bar.querySelector('.gl-chip[data-cat="' + key + '"]');
+      if (!chip) continue;
+      const badge = chip.querySelector('.gl-n');
+      if (badge.textContent !== String(n)) {
+        badge.textContent = n;
+        if (last[key] != null && n > last[key]) { chip.classList.remove('gl-bump'); void chip.offsetWidth; chip.classList.add('gl-bump'); }
+        last[key] = n;
+      }
+      chip.classList.toggle('gl-zero', n === 0);
+    }
+    const empty = bar.querySelector('.gl-empty');
+    if (empty) {
+      const n = state.pick ? posts.filter(p => p.dataset.glCat === state.pick).length : 1;
+      empty.textContent = n ? '' : 'Nothing here in what has loaded so far. Scroll and it keeps counting.';
+    }
   }
 
   function drawBar() {
@@ -361,48 +353,68 @@
     if (!first || !first.parentElement) return;
     if (!bar) bar = el('div', 'gl-bar');
     if (bar.parentElement !== first.parentElement || bar.nextElementSibling !== first) first.parentElement.insertBefore(bar, first);
-    const key = (asking ? 'ask' : 'line') + state.mode + state.want;
+    const key = (asking ? 'ask' : 'line') + state.want + '|' + state.pick;
     if (bar.dataset.key === key) return count();
     bar.dataset.key = key;
     bar.replaceChildren();
     asking ? drawAsk() : drawLine();
   }
 
+  function brand() {
+    const b = el('span', 'gl-brand');
+    b.append(el('span', 'gl-mark'), el('span', 'gl-name', 'Greenlight'));
+    return b;
+  }
+
   function drawLine() {
-    const line = el('div', 'gl-line');
-    if (state.mode === 'jobs') {
-      line.append(el('span', 'gl-line-label', 'Jobs'));
-      if (state.want) line.append(el('span', 'gl-line-want', state.want));
-    } else {
-      line.append(el('span', 'gl-line-label', 'Browsing'));
+    const head = el('div', 'gl-head');
+    head.append(brand());
+    head.append(el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'));
+    head.append(btn('gl-change', 'Edit', () => { asking = true; drawBar(); }));
+    bar.append(head);
+    const chips = el('div', 'gl-chips');
+    for (const [key, name] of CATS) {
+      const c = btn('gl-chip gl-c-' + key + (state.pick === key ? ' is-on' : ''), null, () => {
+        state.pick = state.pick === key ? null : key;
+        save();
+        feedPosts().forEach(p => delete p.dataset.glOpened);
+        drawBar(); group();
+        try { bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      });
+      c.dataset.cat = key;
+      c.append(el('span', 'gl-c-name', name), el('span', 'gl-n', '0'));
+      chips.append(c);
     }
-    line.append(el('span', 'gl-bar-count'));
-    line.append(btn('gl-change', 'Change', () => { asking = true; drawBar(); }));
-    bar.append(line);
+    bar.append(chips);
+    const foot = el('div', 'gl-foot');
+    foot.append(el('span', 'gl-empty'));
+    if (state.pick) foot.append(btn('gl-all', 'Show everything', () => { state.pick = null; save(); drawBar(); group(); }));
+    bar.append(foot);
+    last = {};
     count();
   }
 
   function drawAsk() {
-    bar.append(el('div', 'gl-ask-q', 'What job are you looking for?'));
+    const head = el('div', 'gl-head');
+    head.append(brand());
+    bar.append(head);
+    bar.append(el('div', 'gl-ask-q', 'What are you looking for?'));
     const f = el('form', 'gl-field');
     const input = el('input');
-    input.placeholder = 'e.g. technical writer, Bangalore';
+    input.placeholder = 'e.g. technical writer, GTM, n8n, Bangalore';
     input.value = state.want;
-    input.setAttribute('aria-label', 'Job you are looking for');
-    f.append(input, el('button', 'gl-go', 'Show jobs'));
-    f.onsubmit = e => { e.preventDefault(); state.mode = 'jobs'; state.want = input.value.trim(); finish(); };
+    input.setAttribute('aria-label', 'What you are looking for');
+    f.append(input, el('button', 'gl-go', 'Sort my feed'));
+    f.onsubmit = e => { e.preventDefault(); state.want = input.value.trim(); finish(); };
     bar.append(f);
-    const alt = el('div', 'gl-alt');
-    alt.append(btn('gl-browse', 'Just browsing', () => { state.mode = 'browse'; finish(); }),
-      el('span', 'gl-alt-note', 'Bait and fake openings still get folded.'));
-    bar.append(alt);
+    bar.append(el('div', 'gl-alt-note', 'Your words decide what counts as yours. Leave it empty to sort everything.'));
     setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (e) {} }, 0);
   }
 
   function finish() {
-    asking = false; save();
+    asking = false; state.mode = 'set'; save();
     feedPosts().forEach(p => { delete p.dataset.glOpened; done.delete(p); mark(p); });
-    group(); drawBar();
+    drawBar(); group();
   }
 
   // ---------- Run ----------
@@ -416,7 +428,7 @@
   }
 
   // A read-only hook for checking the rules against a real feed without changing the page.
-  if (window.__glProbe) { window.__glAPI = { feedPosts, postText, assess, ageDays, judge, linksOf }; return; }
+  if (window.__glProbe) { window.__glAPI = { feedPosts, postText, assess, ageDays, judge, linksOf, sort }; return; }
 
   store.get(KEY, saved => {
     if (saved) state = Object.assign(state, saved);
@@ -428,7 +440,7 @@
         if (pending) return;
         if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.className && /\bgl-/.test(n.className)))) return;
         pending = true;
-        setTimeout(() => { pending = false; tick(); }, 400);
+        setTimeout(() => { pending = false; tick(); }, 300);
       }).observe(document.body, { childList: true, subtree: true });
     });
   });
