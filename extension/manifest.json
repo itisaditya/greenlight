@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Greenlight for LinkedIn",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Tells you which LinkedIn posts are worth your time, before you read them. Runs only in your browser.",
   "permissions": ["storage"],
   "content_scripts": [{

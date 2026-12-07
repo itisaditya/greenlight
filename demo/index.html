@@ -1,141 +1,142 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Greenlight for LinkedIn: how it works</title>
 <style>
-/* Greenlight for LinkedIn. Paper and ink; lives inside the feed. */
-.gl-green, .gl-yellow, .gl-red, .gl-off { position: relative; transition: box-shadow .3s; }
-.gl-green  { box-shadow: inset 3px 0 0 #3d7a4a !important; }
-.gl-yellow { box-shadow: inset 3px 0 0 #c9a04a !important; }
-.gl-red, .gl-off { box-shadow: inset 3px 0 0 #b5a99a !important; }
-.gl-fits { box-shadow: inset 3px 0 0 #3d7a4a, 0 0 0 1px #3d7a4a55 !important; }
-.gl-flash { box-shadow: inset 3px 0 0 #3d7a4a, 0 0 0 3px #3d7a4a66 !important; }
+/* Greenlight for LinkedIn, v0.8. It should look like LinkedIn made it, then got out of the way. */
+.gl-bar, .gl-top, .gl-fold { font-family: inherit; -webkit-font-smoothing: antialiased; }
 
-.gl-folded > *:not(.gl-note) { display: none !important; }
+/* A post worth your time: one quiet line of colour, nothing more. */
+.gl-good { box-shadow: inset 3px 0 0 #1f7a4d !important; }
 
-.gl-note {
-  font: 13px/1.45 Georgia, "Iowan Old Style", "Times New Roman", serif;
-  color: #2b2620; padding: 9px 14px 8px 17px; background: #fbf9f4;
-  border-bottom: 1px solid #eee7da;
+/* Folded: the post shrinks to a single row. Runs of them become one row. */
+.gl-folded > *:not(.gl-fold) { display: none !important; }
+.gl-tucked { display: none !important; }
+.gl-fold {
+  display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  font-size: 13px; color: rgba(0,0,0,.55); line-height: 1.3;
 }
-.gl-folded .gl-note { background: #f6f3ec; border-bottom: 0; color: #7d7468; }
-.gl-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
-.gl-word { font-weight: bold; font-style: italic; white-space: nowrap; }
-.gl-green .gl-word { color: #2f6b3c; }
-.gl-yellow .gl-word { color: #94701f; }
-.gl-red .gl-word, .gl-off .gl-word { color: #8a7f72; }
-.gl-why { color: #6d655a; }
-.gl-fit { color: #2f6b3c; margin-top: 3px; }
-
-.gl-tools { margin-left: auto; display: inline-flex; align-items: baseline; gap: 12px; }
-.gl-fb { display: inline-flex; gap: 8px; align-items: baseline; }
-.gl-ask { font-style: italic; color: #9a9083; font-size: 12px; }
-.gl-btn, .gl-open, .gl-link, .gl-more {
-  all: unset; cursor: pointer; font: 12px Georgia, serif; color: #6d655a;
-  border-bottom: 1px solid #d9cfbf; line-height: 1.3;
+.gl-fold-n { color: rgba(0,0,0,.75); font-weight: 600; }
+.gl-fold-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gl-fold-open, .gl-change {
+  all: unset; cursor: pointer; margin-left: auto; font-size: 13px; font-weight: 600;
+  color: rgba(0,0,0,.6); padding: 4px 8px; border-radius: 4px;
 }
-.gl-more { border: 0; font-size: 15px; letter-spacing: 1px; padding: 0 2px; }
-.gl-btn:hover, .gl-open:hover, .gl-link:hover, .gl-more:hover { color: #1d1a16; border-color: #1d1a16; }
-.gl-thanks { font-style: italic; color: #8a8174; font-size: 12px; }
-.gl-menu { display: flex; gap: 14px; margin-top: 6px; padding-top: 6px; border-top: 1px dotted #ddd3c3; }
+.gl-fold-open:hover, .gl-change:hover { background: rgba(0,0,0,.06); color: rgba(0,0,0,.9); }
 
-.gl-job {
-  display: flex; align-items: baseline; gap: 12px; margin-top: 6px;
-  font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: #2b2620;
-}
-.gl-job span { flex: 1; }
+/* Above a post: the job in one line, and the catch if there is one. */
+.gl-top { padding: 12px 16px 0; font-size: 13px; line-height: 1.4; }
+.gl-job { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.gl-job-text { color: rgba(0,0,0,.9); font-weight: 600; }
+.gl-fits { color: #1f7a4d; font-weight: 600; }
 .gl-apply {
-  font: bold 12px Georgia, serif; color: #2f6b3c !important; text-decoration: none !important;
-  border-bottom: 1px solid #2f6b3c; white-space: nowrap;
+  margin-left: auto; color: #1f7a4d !important; font-weight: 600; text-decoration: none !important;
 }
-.gl-gate { margin-top: 4px; color: #7a4a3c; }
-.gl-gate::before { content: "Catch: "; font-style: italic; }
+.gl-apply:hover { text-decoration: underline !important; }
+.gl-catch { color: #8a4b2a; margin-top: 4px; }
+.gl-job + .gl-catch { margin-top: 6px; }
 
-/* Strip */
-.gl-strip {
-  font: 14px/1.45 Georgia, "Iowan Old Style", serif; color: #2b2620;
-  background: #fbf9f4; border: 1px solid #e6dfd1; border-radius: 8px;
-  padding: 12px 16px; margin: 0 0 10px;
+/* The bar: one question, once. Then one line. */
+.gl-bar {
+  background: #fff; border-radius: 8px; margin: 0 0 8px; padding: 14px 16px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.08); font-size: 14px; color: rgba(0,0,0,.9);
 }
-.gl-line { display: flex; gap: 4px 14px; align-items: baseline; flex-wrap: wrap; }
-.gl-here { font-style: italic; }
-.gl-count { color: #6d655a; font-size: 13px; }
-.gl-keys { color: #a59b8d; font-size: 12px; }
-.gl-right { margin-left: auto; display: inline-flex; gap: 14px; }
-.gl-q { font-size: 18px; font-style: italic; margin: 2px 0 10px; }
-.gl-sub { font-size: 13px; color: #6d655a; margin: 12px 0 6px; }
-.gl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.gl-choice {
-  all: unset; box-sizing: border-box; cursor: pointer; padding: 10px 12px;
-  border: 1px solid #ddd4c4; border-radius: 6px; background: #fff;
+.gl-line { display: flex; align-items: center; gap: 10px; }
+.gl-line-label { font-weight: 600; }
+.gl-line-want { color: rgba(0,0,0,.6); }
+.gl-bar-count { color: rgba(0,0,0,.45); font-size: 13px; }
+.gl-ask-q { font-size: 16px; font-weight: 600; margin-bottom: 10px; }
+.gl-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.gl-opt {
+  all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  color: rgba(0,0,0,.7); box-shadow: inset 0 0 0 1px rgba(0,0,0,.3);
 }
-.gl-choice:hover, .gl-choice.gl-on { border-color: #2b2620; }
-.gl-choice b { display: block; font: bold 14px Georgia, serif; }
-.gl-choice small { display: block; color: #7a7164; font: 12px/1.35 Georgia, serif; margin-top: 3px; }
-.gl-own, .gl-fitform { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-.gl-fitform { display: block; }
-.gl-fitgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
-.gl-own input, .gl-fitform input {
-  flex: 1; min-width: 0; box-sizing: border-box; width: 100%;
-  font: 13px Georgia, serif; padding: 8px 10px; border: 1px solid #ddd4c4; border-radius: 6px; background: #fff; color: #2b2620;
+.gl-opt:hover { box-shadow: inset 0 0 0 2px rgba(0,0,0,.6); }
+.gl-opt.is-on { background: #1f7a4d; color: #fff; box-shadow: none; }
+.gl-field { display: flex; gap: 8px; margin-top: 12px; }
+.gl-field input {
+  flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 4px;
+  border: 1px solid rgba(0,0,0,.3); color: rgba(0,0,0,.9); background: #fff;
 }
-.gl-own input:focus, .gl-fitform input:focus { outline: none; border-color: #2b2620; }
-.gl-go { all: unset; cursor: pointer; font: 13px Georgia, serif; padding: 7px 14px; border: 1px solid #2b2620; border-radius: 6px; background: #fff; }
-.gl-go:hover { background: #2b2620; color: #fbf9f4; }
+.gl-field input:focus { outline: none; border-color: #1f7a4d; box-shadow: 0 0 0 1px #1f7a4d; }
+.gl-go {
+  all: unset; cursor: pointer; padding: 8px 16px; border-radius: 999px; font-weight: 600; font-size: 14px;
+  background: #1f7a4d; color: #fff;
+}
+.gl-go:hover { background: #17603c; }
 
-.gl-receipt {
-  margin-top: 12px; padding: 12px 14px; background: #fff; border: 1px dashed #cfc5b4; border-radius: 4px;
-  font: 13px/1.6 ui-monospace, "SF Mono", Menlo, monospace; max-width: 340px;
-}
-.gl-r-title { font: italic 15px Georgia, serif; margin-bottom: 6px; }
-.gl-r-row { display: flex; justify-content: space-between; border-bottom: 1px dotted #e3dbcd; }
-.gl-receipt .gl-link { margin-top: 10px; display: inline-block; }
-
-@media (max-width: 640px) {
-  .gl-row, .gl-fitgrid { grid-template-columns: 1fr; }
-  .gl-keys { display: none; }
-  .gl-tools { margin-left: 0; width: 100%; }
-}
-
-body{margin:0;background:#f3f1ec;color:#1d1d1d;font-family:-apple-system,"Segoe UI",system-ui,sans-serif}
-.intro{max-width:820px;margin:0 auto;padding:36px 18px 6px;font-family:Georgia,"Iowan Old Style",serif;color:#2b2620}
-.intro h1{font-weight:normal;font-style:italic;font-size:30px;margin:0 0 8px;letter-spacing:-.2px}
-.intro p{margin:0 0 14px;color:#5e574d;font-size:16px;line-height:1.55;max-width:640px}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0 10px}
-.steps div{border-top:1px solid #2b2620;padding-top:8px;font-size:14px;line-height:1.45;color:#4a443b}
-.steps b{display:block;color:#2b2620;font-size:15px;margin-bottom:3px}
-.note{font-size:13px;color:#8a8174;font-style:italic}
-.reset{all:unset;cursor:pointer;border-bottom:1px solid #cfc5b4;font-style:italic;color:#8a8174}
-.wrap{display:flex;gap:20px;max-width:820px;margin:14px auto 70px;padding:0 18px}
-aside{width:200px;flex:none;background:#fff;border-radius:8px;padding:16px;height:max-content;font-size:14px;line-height:1.4;position:sticky;top:16px}
-aside .av{width:48px;height:48px;border-radius:50%;background:#cbbd9f;margin-bottom:10px}
-aside small{color:#777;display:block;margin-top:8px;font-family:Georgia,serif;font-style:italic}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f2ee;color:rgba(0,0,0,.9);font-family:-apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+.top{max-width:760px;margin:0 auto;padding:48px 20px 8px}
+.top h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;font-weight:700}
+.top p{font-size:17px;line-height:1.5;color:rgba(0,0,0,.6);margin:0;max-width:560px}
+.switch{display:flex;align-items:center;gap:12px;margin:26px 0 0;font-size:15px;font-weight:600}
+.tog{all:unset;cursor:pointer;width:46px;height:28px;border-radius:999px;background:#1f7a4d;position:relative;transition:background .2s}
+.tog::after{content:"";position:absolute;top:3px;left:21px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+body.raw .tog{background:#c9c6c0}body.raw .tog::after{left:3px}
+.switch small{font-weight:400;color:rgba(0,0,0,.5)}
+.wrap{display:flex;gap:24px;max-width:760px;margin:18px auto 0;padding:0 20px}
+aside{width:190px;flex:none;background:#fff;border-radius:8px;padding:16px;height:max-content;box-shadow:0 0 0 1px rgba(0,0,0,.08);font-size:14px;position:sticky;top:16px}
+aside .av{width:44px;height:44px;border-radius:50%;background:#d6cfc2;margin-bottom:8px}
+aside small{display:block;margin-top:8px;color:rgba(0,0,0,.5);font-size:12px;line-height:1.4}
 main{flex:1;min-width:0}
-[role=listitem]{display:block;background:#fff;border-radius:8px;margin-bottom:10px;overflow:hidden}
-.a{padding:12px 16px 0;font-weight:600;font-size:14px}.a span{display:block;font-weight:400;color:#777;font-size:12px}
-.p{padding:10px 16px 12px;font-size:14px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
-.r{padding:8px 16px;border-top:1px solid #eee;color:#666;font-size:13px}.r button{all:unset;color:#555;font-weight:600}
-@media(max-width:640px){aside{display:none}.steps{grid-template-columns:1fr}.intro h1{font-size:25px}}
+[role=listitem]{display:block;background:#fff;border-radius:8px;margin-bottom:8px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.a{padding:12px 16px 0;font-weight:600;font-size:14px}.a span{display:block;font-weight:400;color:rgba(0,0,0,.6);font-size:12px}
+.p{padding:8px 16px 12px;font-size:14px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
+.r{padding:8px 16px;border-top:1px solid #ebebeb;color:rgba(0,0,0,.6);font-size:13px;font-weight:600}.r button{all:unset}
+body.raw .gl-bar,body.raw .gl-top,body.raw .gl-fold{display:none!important}
+body.raw .gl-tucked{display:block!important}
+body.raw .gl-folded>*:not(.gl-fold){display:block!important}
+body.raw .gl-good{box-shadow:0 0 0 1px rgba(0,0,0,.08)!important}
+.cut{max-width:760px;margin:40px auto 80px;padding:0 20px}
+.cut h2{font-size:22px;letter-spacing:-.01em;margin:0 0 6px}
+.cut>p{color:rgba(0,0,0,.6);margin:0 0 18px;font-size:15px;line-height:1.5}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.cols h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:rgba(0,0,0,.5);margin:0 0 8px}
+.cols ul{margin:0;padding:0;list-style:none}
+.cols li{padding:10px 0;border-top:1px solid rgba(0,0,0,.1);font-size:14px;line-height:1.45;color:rgba(0,0,0,.65)}
+.cols li b{display:block;color:rgba(0,0,0,.9)}
+.reset{all:unset;cursor:pointer;color:rgba(0,0,0,.5);font-size:13px;text-decoration:underline;margin-top:22px;display:inline-block}
+@media(max-width:640px){aside{display:none}.cols{grid-template-columns:1fr}.top h1{font-size:28px}}
 </style></head><body>
-<div class="intro">
-<h1>Greenlight, before you scroll.</h1>
-<p>A small add-on for LinkedIn. It reads each post as it loads and tells you in one line whether it deserves your time, for the reason you came. It runs in your browser; nothing is sent anywhere.</p>
-<div class="steps">
-<div><b>1 · Say why you're here</b>Job search or catching up, or your own words. For jobs, your role, skills and city, once.</div>
-<div><b>2 · It reads ahead</b>Hiring posts become one line: role, city, pay, apply. Bait gets a plain "Catch". The rest folds.</div>
-<div><b>3 · Fix it when it's wrong</b>Folded posts ask "Fair?". Mute or always show a person from ⋯. Press J or K to jump between good posts.</div>
+<div class="top">
+<h1>Your LinkedIn, minus the noise.</h1>
+<p>Tell it once why you're here. It reads every post as it loads, keeps what you came for, and folds the rest into a single line. Nothing leaves your browser.</p>
+<div class="switch"><button class="tog" id="tog" aria-label="Greenlight on or off"></button><span id="togl">Greenlight on</span><small>Flip it to see the raw feed.</small></div>
 </div>
-<p class="note">Sample feed below; the add-on does the same on linkedin.com. Your profile on the left is never touched. <button class="reset" id="reset">Start over</button></p>
+<div class="wrap"><aside><div class="av"></div><b>You</b><small>Your profile. Greenlight never reads or touches it.</small></aside><main><div role="list" id="L"></div></main></div>
+<div class="cut">
+<h2>What changed in 0.8</h2>
+<p>One question: what would make this feel like it belongs on the page? Anything that needed explaining got cut.</p>
+<div class="cols">
+<div><h3>Cut</h3><ul>
+<li><b>Verdict labels on every post</b>"Worth reading", "Skim", "Skip". The feed itself is the verdict now: good posts get a thin green edge, junk folds.</li>
+<li><b>Reasons on good posts</b>You don't need to be told why a good post is good.</li>
+<li><b>"Fair? Yes / No"</b>Opening a folded post is the feedback. It learns from what you open.</li>
+<li><b>The receipt</b>"~1 min saved" proves nothing. Vanity.</li>
+<li><b>J / K keys and the ⋯ menu</b>Power-user features for a product nobody uses yet.</li>
+<li><b>Three-field "fit" form</b>Now one line: "technical writer, Bangalore".</li>
+<li><b>Paper-and-serif styling</b>It looked like a template. Now it looks like LinkedIn.</li>
+</ul></div>
+<div><h3>Kept</h3><ul>
+<li><b>One question, asked once</b>Find a job, catch up, or something specific.</li>
+<li><b>The job line</b>Role · city · pay · experience, and Apply. The one thing nobody else does well.</li>
+<li><b>The Catch</b>"Wants a comment, a follow and a repost before you get the PDF." Plain disclosure.</li>
+<li><b>Folding</b>Runs of junk collapse into one row: "4 posts folded · bait, Agree?". One tap shows them.</li>
+</ul></div>
 </div>
-<div class="wrap"><aside><div class="av"></div><b>You</b><br>Your profile<small>Greenlight never reads or hides this.</small></aside><main><div role="list" id="L"></div></main></div>
+<button class="reset" id="reset">Ask me again</button>
+</div>
 <script>
 const POSTS=[["Priya S.", "Talent Partner, Razorpay", "We're hiring a Technical Writer (2+ yrs) in Bangalore. 14\u201318 LPA, hybrid. API docs, OpenAPI, Git. Apply: https://razorpay.com/jobs/tw-12 before 20 Dec. Referrals welcome."], ["Growth Guru", "Helping you 10x your life", "Most people will never be successful.\n\nWhy?\n\nThey don't have the right mindset.\n\nConsistency is key.\nNever give up.\nYour journey matters.\n\nAgree?\n\nFollow me for more \u267b\ufe0f Repost to help others"], ["AI Hacks Daily", "Creator \u00b7 120k followers", "I made a FREE 47-page PDF of the best ChatGPT prompts for job seekers.\n\nComment \"PROMPT\" below and I'll DM it to you.\nMust be following me so I can send it.\n\nRepost so your network can get it too."], ["Ravi K.", "Data Engineer, Swiggy", "How we cut our Postgres query time from 2.3s to 140ms: added a partial index on orders(status) WHERE status='open', dropped 3 unused indexes, and moved the report to a read replica. Full write-up with EXPLAIN output: https://ravi.dev/pg-index"], ["Meera Nair", "Founder, Leaf Labs", "Leaf Labs raised $4.2M in Series A led by Accel. We'll use it to hire 30 engineers in Kochi and Pune over the next 12 months and launch our Hindi voice model in Q2. Open roles: https://leaflabs.ai/careers"], ["Ankit", "Senior Manager, Infosys", "Thrilled to announce I've started a new position as Senior Manager at Infosys! Grateful for the journey."], ["Neha (Hiring)", "Recruiter, Hirewell", "Looking for a data analyst with 1\u20133 yrs of experience. SQL, Excel, Power BI. Remote, India. Send your CV to neha@hirewell.in. Notice period under 30 days preferred."], ["Unpopular Opinion Guy", "Thought leader", "Unpopular opinion: degrees don't matter.\n\nSkills do.\n\nHere's the thing \u2014 nobody talks about this.\n\nIt's not about where you studied, it's about what you build.\n\nLet that sink in.\n\nThoughts?"], ["Karan Mehta", "Docs Lead, Postman", "Hiring: Senior Technical Writer, developer docs. 4+ yrs, API docs and Markdown. Bangalore or remote, 22\u201330 LPA. Apply here: https://postman.com/careers/stw"]];
 const L=document.getElementById('L');
 POSTS.forEach(([n,r,t])=>{const li=document.createElement('div');li.setAttribute('role','listitem');
-const a=document.createElement('div');a.className='a';const nm=document.createElement('div');nm.setAttribute('data-gl-author','');nm.textContent=n;a.append(nm);const s=document.createElement('span');s.textContent=r;a.append(s);
+const a=document.createElement('div');a.className='a';a.append(n);const s=document.createElement('span');s.textContent=r;a.append(s);
 const p=document.createElement('div');p.className='p';p.setAttribute('data-testid','expandable-text-box');p.textContent=t;
-const f=document.createElement('div');f.className='r';const b=document.createElement('button');b.setAttribute('aria-label','React Like');b.textContent='Like';f.append(b,' · Comment · Repost');
+const f=document.createElement('div');f.className='r';const b=document.createElement('button');b.setAttribute('aria-label','React Like');b.textContent='Like';f.append(b,'   Comment   Repost');
 li.append(a,p,f);L.append(li)});
 window.__glDemo=true;
-document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLinkedIn')}catch(e){}location.reload()};
+const tog=document.getElementById('tog'),togl=document.getElementById('togl');
+tog.onclick=()=>{document.body.classList.toggle('raw');togl.textContent=document.body.classList.contains('raw')?'Greenlight off':'Greenlight on'};
+document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLinkedIn8')}catch(e){}location.reload()};
 </script>
 <script>// Greenlight judging engine. Pure rules, no AI, no network.
 // judge(text) -> { signal: 'green'|'yellow'|'red', words, specifics, slop, giveaways[], reasons[] }
@@ -226,8 +227,9 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   if (typeof module !== 'undefined') module.exports = { judge };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
-<script>// Greenlight for LinkedIn, v0.7. Reads feed posts only (never your profile, sidebar or messages).
-// Runs entirely in your browser: no server, no AI calls, nothing leaves the page.
+<script>// Greenlight for LinkedIn, v0.8.
+// One idea: your feed shows what you came for, and everything else gets out of the way.
+// Reads feed posts only. Runs entirely in your browser. Nothing leaves the page.
 (function () {
   if (window.__glLinkedIn) return;
   window.__glLinkedIn = true;
@@ -238,31 +240,22 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   const store = {
     get(cb) {
       try {
-        if (ext) return ext.get('glLinkedIn', r => cb(r?.glLinkedIn));
-        cb(JSON.parse(localStorage.getItem('glLinkedIn') || 'null'));
+        if (ext) return ext.get('glLinkedIn8', r => cb(r?.glLinkedIn8));
+        cb(JSON.parse(localStorage.getItem('glLinkedIn8') || 'null'));
       } catch (e) { cb(null); }
     },
-    set(v) {
-      try { ext ? ext.set({ glLinkedIn: v }) : localStorage.setItem('glLinkedIn', JSON.stringify(v)); } catch (e) {}
-    },
+    set(v) { try { ext ? ext.set({ glLinkedIn8: v }) : localStorage.setItem('glLinkedIn8', JSON.stringify(v)); } catch (e) {} },
   };
 
-  // ---------- State ----------
-  let state = { purpose: null, custom: '', fit: { role: '', skills: '', city: '' }, learned: {}, muted: [], always: [] };
-  let session = { read: 0, folded: 0, foldedWords: 0, jobs: 0, fits: 0 };
-  let showReceipt = false;
-  const seen = new WeakSet();
+  // purpose: 'jobs' | 'people' | 'words'
+  let state = { purpose: null, want: '', learned: {} };
   const save = () => store.set(state);
+  let asking = false;
 
-  const PURPOSES = {
-    jobs: { name: 'Job search', hint: 'Only hiring posts stay open. With your fit, matches are marked.' },
-    people: { name: 'Catch up with people', hint: 'Everything stays. Bait and filler get flagged.' },
-  };
+  const JOB_RE = /\b(hiring|we'?re hiring|open (role|position)s?|openings?|vacanc\w*|job (opening|alert|post)|apply (here|now|via|at)|send (your )?(cv|resume)|referrals?|\bjd\b|lpa|ctc|notice period|years? of experience|walk-?in|internship|careers? (page|link)|open roles)\b/i;
+  const CITIES = /\b(bangalore|bengaluru|mumbai|pune|hyderabad|chennai|delhi|new delhi|gurgaon|gurugram|noida|kolkata|kochi|ahmedabad|jaipur|chandigarh|indore|remote|hybrid)\b/gi;
 
-  const JOB_RE = /\b(hiring|we'?re hiring|open (role|position)s?|openings?|vacanc\w*|job (opening|alert|post)|apply (here|now|via|at)|send (your )?(cv|resume)|referrals?|\bjd\b|lpa|ctc|notice period|years? of experience|\d\+? ?yrs?|walk-?in|internship|careers? (page|link)|open roles|looking for (a|an) [a-z ]{3,30}(engineer|developer|writer|designer|analyst|manager|intern|lead|specialist))/i;
-  const CITIES = /\b(bangalore|bengaluru|mumbai|pune|hyderabad|chennai|delhi|new delhi|gurgaon|gurugram|noida|kolkata|kochi|ahmedabad|jaipur|chandigarh|indore|remote|hybrid|on-?site)\b/gi;
-
-  // ---------- Find feed posts only ----------
+  // ---------- Feed posts only ----------
   function feedPosts() {
     const out = new Set();
     document.querySelectorAll('main [role="listitem"]').forEach(li => {
@@ -276,93 +269,37 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     const box = el.querySelector('[data-testid="expandable-text-box"], .update-components-text, .feed-shared-text');
     return (box ? box.innerText : '').trim();
   }
-  function authorOf(el) {
-    const a = el.querySelector('[data-gl-author], .update-components-actor__title span[aria-hidden="true"], a[href*="/in/"] span[aria-hidden="true"], a[href*="/company/"] span[aria-hidden="true"]');
-    return a ? a.textContent.trim().split('\n')[0].slice(0, 60) : '';
-  }
 
-  // ---------- Reading a post ----------
-  function gate(text) {
+  // ---------- Reading ----------
+  function catchLine(text) {
     const asks = [];
     if (/comment\s+["“']?[\w-]{1,20}["”']?|drop (a|an|your) ["“']?\w+|type ["“']?\w+["”']? (below|in the comments)/i.test(text)) asks.push('a comment');
     if (/\bfollow (me|for more|\w+ for)|must be following|make sure (you'?re|you are) following/i.test(text)) asks.push('a follow');
     if (/\b(repost|reshare)\b|♻️/i.test(text)) asks.push('a repost');
-    if (/\b(connect with me|send (me )?a connection)/i.test(text)) asks.push('a connection');
     if (!asks.length) return null;
-    let prize = (text.match(/\b(pdf|guide|template|checklist|roadmap|notes|cheat ?sheet|e-?book|playbook|resources?|course|list)\b/i) || [])[0];
+    let prize = (text.match(/\b(pdf|guide|template|checklist|roadmap|notes|cheat ?sheet|e-?book|playbook|resources?|course)\b/i) || [])[0];
     if (prize) prize = /^pdf$/i.test(prize) ? 'PDF' : prize.toLowerCase();
-    let line = 'Wants ' + joinAnd(asks) + (prize ? ' before sharing the ' + prize : '') + '.';
-    if (prize && /\bfree\b/i.test(text)) line += ' Says free; posts like this often lead to a paid course.';
-    return { line, gated: !!prize };
+    if (!prize) return null; // only worth saying when something is being held back
+    let line = 'Wants ' + joinAnd(asks) + ' before you get the ' + prize + '.';
+    if (/\bfree\b/i.test(text)) line += ' "Free" posts like this often lead to a paid course.';
+    return line;
   }
   const joinAnd = a => a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
-  function jobCard(text) {
+  function job(text) {
     if (!JOB_RE.test(text)) return null;
     const rm = text.match(/\b((?:(?:senior|junior|lead|staff|principal|associate)\s+)?(?:[a-z]+\s+){0,2}?(?:engineer|developer|writer|designer|analyst|manager|intern|specialist|scientist|architect|consultant|recruiter|editor|marketer))s?\b/i);
     const role = rm ? rm[1].replace(/^(a|an|the|hire|hiring|for|with|our)\s+/i, '').replace(/\b\w/g, c => c.toUpperCase()) : null;
-    const cities = [...new Set((text.match(CITIES) || []).map(c => c[0].toUpperCase() + c.slice(1).toLowerCase()))].slice(0, 2);
+    const place = [...new Set((text.match(CITIES) || []).map(c => c[0].toUpperCase() + c.slice(1).toLowerCase()))].slice(0, 2).join(' · ');
     const pay = (text.match(/\d+(?:\.\d+)?\s?[–-]\s?\d+(?:\.\d+)?\s?(?:LPA|L)\b|\d+(?:\.\d+)?\s?LPA\b|₹\s?[\d,.]+\s?(?:L|lakh|k|K)?(?:\s?[–-]\s?₹?\s?[\d,.]+\s?(?:L|lakh|k|K)?)?|\$\s?\d+k(?:\s?[–-]\s?\$?\d+k)?/i) || [])[0];
     const exp = (text.match(/\d+\s?(?:[–-]\s?\d+\s?)?\+?\s?(?:yrs?|years?)/i) || [])[0];
-    const url = (text.match(/https?:\/\/\S+/) || [])[0];
+    const url = ((text.match(/https?:\/\/\S+/) || [])[0] || '').replace(/[).,]+$/, '');
     const mail = (text.match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [])[0];
-    return { role: role && role.trim(), cities, pay, exp, url: url && url.replace(/[).,]+$/, ''), mail };
+    return { parts: [role, place, pay, exp].filter(Boolean), url, mail };
   }
 
-  function fitFor(text) {
-    const f = state.fit, t = text.toLowerCase(), hits = [];
-    const words = s => s.split(/[,;]+/).map(w => w.trim()).filter(Boolean);
-    if (f.role && words(f.role).some(r => t.includes(r.toLowerCase()))) hits.push(words(f.role).find(r => t.includes(r.toLowerCase())));
-    words(f.skills).forEach(s => { if (t.includes(s.toLowerCase())) hits.push(s); });
-    if (f.city && words(f.city).some(c => t.includes(c.toLowerCase()))) hits.push(words(f.city).find(c => t.includes(c.toLowerCase())));
-    return hits.slice(0, 3);
-  }
-
-  // Plain reasons a reader understands, instead of scores
-  function goodReasons(text) {
-    const r = [];
-    if (/\d+\s?(lpa|ctc)\b|₹\s?\d|\$\s?\d+k\b/i.test(text)) r.push('pay stated');
-    if (text.match(CITIES)) r.push('location');
-    if (/https?:\/\/|[\w.+-]+@[\w-]+\.\w/.test(text)) r.push(/apply|cv|resume|careers|jobs/i.test(text) ? 'apply link' : 'a link to check');
-    if (/\b(according to|source:|study|survey|benchmark)\b/i.test(text)) r.push('cites a source');
-    const nums = (text.match(/\b\d[\d,.]*\s?(%|ms|s|x|k|m)?\b/g) || []).length;
-    if (nums >= 3 && !r.includes('pay stated')) r.push('real numbers');
-    if (/\b(how (we|i|to)|steps?|here'?s what)\b/i.test(text) && nums) r.push('shows how');
-    return r.slice(0, 3);
-  }
-  function badReason(j) {
-    if (j.giveaways.length) return j.giveaways.slice(0, 2).join('; ');
-    return 'mostly mood, nothing to act on';
-  }
-
-  function verdict(text, author) {
-    const j = judge(text);
-    const g = gate(text);
-    const job = jobCard(text);
-    const fit = job ? fitFor(text) : [];
-    const L = state.learned[state.purpose] || {};
-    const nudge = keywords(text).reduce((s, w) => s + (L[w] || 0), 0);
-
-    let level = j.signal;
-    if (nudge >= 2) level = level === 'red' ? 'yellow' : 'green';
-    if (nudge <= -2) level = level === 'green' ? 'yellow' : 'red';
-    if (g && g.gated && level !== 'green') level = 'red';
-
-    if (state.always.includes(author)) return { level: 'green', label: 'Always shown', detail: 'you chose to see ' + author, g, job, fit };
-    if (state.muted.includes(author)) return { level: 'off', label: 'Muted', detail: author, g, job, fit };
-
-    const customWords = state.custom.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
-    if (state.purpose === 'jobs' && !job) return { level: 'off', label: 'Not a job post', detail: '', g, job, fit };
-    if (customWords.length && !customWords.some(w => text.toLowerCase().includes(w.toLowerCase())))
-      return { level: 'off', label: 'Not for now', detail: 'none of your words', g, job, fit };
-
-    if (job && level === 'yellow' && (job.url || job.mail)) level = 'green';
-    let label, detail;
-    if (level === 'green') { label = job ? 'Worth a look' : 'Worth reading'; detail = goodReasons(text).join(' · ') || 'clear and specific'; }
-    else if (level === 'yellow') { label = 'Skim'; detail = j.words < 15 ? 'too short to judge' : 'says little for its length'; }
-    else { label = 'Skip'; detail = badReason(j); }
-    return { level, label, detail, g, job, fit };
-  }
+  const wantWords = () => state.want.split(/[,;]+|\s+in\s+|\s+at\s+/i).map(w => w.trim()).filter(w => w.length > 1);
+  const matches = text => wantWords().filter(w => text.toLowerCase().includes(w.toLowerCase()));
 
   function keywords(text) {
     const stop = /^(this|that|with|from|have|your|about|they|their|there|will|would|what|when|which|were|been|more|than|into|just|like|also|some|only|very)$/;
@@ -370,231 +307,192 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     (text.toLowerCase().match(/[a-z][a-z+#.]{3,}/g) || []).forEach(w => { if (!stop.test(w)) c[w] = (c[w] || 0) + 1; });
     return Object.keys(c).sort((a, b) => c[b] - c[a]).slice(0, 6);
   }
-  function teach(text, delta) {
-    const k = state.purpose || 'none';
-    state.learned[k] = state.learned[k] || {};
-    for (const w of keywords(text)) state.learned[k][w] = Math.max(-4, Math.min(4, (state.learned[k][w] || 0) + delta));
-    save();
+
+  // Returns { show: 'good'|'plain'|'fold', why, job, fits, catch }
+  function read(text) {
+    const j = judge(text);
+    const k = catchLine(text);
+    const jb = job(text);
+    const L = state.learned[state.purpose] || {};
+    const nudge = keywords(text).reduce((s, w) => s + (L[w] || 0), 0);
+    const fits = jb ? matches(text) : [];
+
+    if (state.purpose === 'jobs') {
+      if (!jb) return { show: 'fold', why: 'not a job', catch: k };
+      return { show: 'good', job: jb, fits, catch: k };
+    }
+    if (state.purpose === 'words' && !matches(text).length && nudge < 2) return { show: 'fold', why: 'not what you came for', catch: k };
+
+    let level = j.signal;
+    if (nudge >= 2) level = level === 'red' ? 'yellow' : 'green';
+    if (k && level !== 'green') level = 'red';
+    if (level === 'red') return { show: 'fold', why: why(j, k), catch: k };
+    return { show: level === 'green' ? 'good' : 'plain', job: jb, fits, catch: k };
+  }
+  function why(j, k) {
+    if (k) return 'bait';
+    const g = j.giveaways[0];
+    return g ? g.replace(/^ends with /, '').replace(/^asks for /, 'asks for ') : 'filler';
   }
 
   // ---------- Drawing ----------
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(cls, text, fn) { const b = el('button', cls, text); b.type = 'button'; b.onclick = e => { e.preventDefault(); e.stopPropagation(); fn(e); }; return b; }
 
-  function mark(post, force) {
-    if (seen.has(post) && !force) return;
+  const done = new WeakMap(); // post -> text it was read with
+  function clear(post) {
+    post.querySelectorAll(':scope > .gl-top, :scope > .gl-fold').forEach(n => n.remove());
+    post.classList.remove('gl-good', 'gl-folded', 'gl-tucked');
+    delete post.dataset.glShow;
+  }
+
+  function mark(post) {
     const text = postText(post);
-    if (!text) return;
-    seen.add(post);
-    post.querySelectorAll(':scope > .gl-note').forEach(n => n.remove());
-    post.classList.remove('gl-green', 'gl-yellow', 'gl-red', 'gl-off', 'gl-folded', 'gl-fits');
-    const author = authorOf(post);
-    const v = verdict(text, author);
-    post.classList.add('gl-' + v.level);
-    post.dataset.glWords = text.split(/\s+/).length;
-    post.dataset.glLevel = v.level;
-    post.dataset.glJob = v.job ? '1' : '';
-    post.dataset.glFit = v.fit.length ? '1' : '';
-    if (v.fit.length) post.classList.add('gl-fits');
+    if (!text || done.get(post) === text + state.purpose + state.want) return;
+    done.set(post, text + state.purpose + state.want);
+    clear(post);
+    const r = read(text);
+    post.dataset.glShow = r.show;
+    post.dataset.glWhy = r.why || '';
+    if (r.show === 'good') post.classList.add('gl-good');
 
-    const note = el('div', 'gl-note');
-    const head = el('div', 'gl-head');
-    head.append(el('span', 'gl-word', v.label));
-    if (v.detail) head.append(el('span', 'gl-why', v.detail));
-    const tools = el('span', 'gl-tools');
-    head.append(tools);
-    note.append(head);
-    if (v.fit.length) note.append(el('div', 'gl-fit', 'Fits you: ' + v.fit.join(', ')));
-
-    if (v.job && v.level !== 'off') {
-      const card = el('div', 'gl-job');
-      const bits = [v.job.role, v.job.cities.join(' / '), v.job.pay, v.job.exp].filter(Boolean);
-      card.append(el('span', null, bits.join('  ·  ') || 'Job post'));
-      if (v.job.url) { const a = el('a', 'gl-apply', 'Apply'); a.href = v.job.url; a.target = '_blank'; a.rel = 'noopener'; card.append(a); }
-      else if (v.job.mail) { const a = el('a', 'gl-apply', 'Email CV'); a.href = 'mailto:' + v.job.mail; card.append(a); }
-      note.append(card);
-    }
-    if (v.g) note.append(el('div', 'gl-gate', v.g.line));
-
-    // Right/Wrong only where a mistake costs you: folded or flagged posts
-    const flagged = v.level === 'red' || v.level === 'off' || !!v.g;
-    if (flagged) {
-      const fb = el('span', 'gl-fb');
-      fb.append(el('span', 'gl-ask', 'Fair?'),
-        btn('gl-btn', 'Yes', () => { teach(text, v.level === 'green' ? 1 : -1); fb.replaceChildren(el('span', 'gl-thanks', 'Noted.')); }),
-        btn('gl-btn', 'No', () => { teach(text, v.level === 'green' ? -2 : 2); mark(post, true); }));
-      tools.append(fb);
-    }
-    if (v.level === 'red' || v.level === 'off') {
+    if (r.show === 'fold' && !post.dataset.glOpened) {
       post.classList.add('gl-folded');
-      tools.append(btn('gl-open', 'Show', () => { post.classList.remove('gl-folded'); }));
+      return; // the fold row is drawn by group(), so runs of folded posts read as one line
     }
-    if (author) {
-      const more = btn('gl-more', '⋯', () => {
-        const open = note.querySelector('.gl-menu');
-        if (open) return open.remove();
-        const m = el('div', 'gl-menu');
-        const short = author.split(' ')[0];
-        m.append(
-          btn('gl-btn', state.muted.includes(author) ? 'Unmute ' + short : 'Mute ' + short, () => {
-            toggle(state.muted, author); state.always = state.always.filter(a => a !== author); save(); remarkAll();
-          }),
-          btn('gl-btn', state.always.includes(author) ? 'Stop always showing ' + short : 'Always show ' + short, () => {
-            toggle(state.always, author); state.muted = state.muted.filter(a => a !== author); save(); remarkAll();
-          }));
-        note.append(m);
-      });
-      more.title = 'More';
-      tools.append(more);
+    const top = el('div', 'gl-top');
+    if (r.job && r.job.parts.length) {
+      const line = el('div', 'gl-job');
+      line.append(el('span', 'gl-job-text', r.job.parts.join('  ·  ')));
+      if (r.fits.length) line.append(el('span', 'gl-fits', 'Fits you'));
+      const href = r.job.url || (r.job.mail ? 'mailto:' + r.job.mail : '');
+      if (href) { const a = el('a', 'gl-apply', r.job.url ? 'Apply' : 'Email CV'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; line.append(a); }
+      top.append(line);
     }
-    post.prepend(note);
-    tally();
-  }
-  const toggle = (arr, x) => { const i = arr.indexOf(x); i < 0 ? arr.push(x) : arr.splice(i, 1); };
-
-  function tally() {
-    const posts = feedPosts().filter(p => p.dataset.glLevel);
-    session.read = posts.length;
-    const folded = posts.filter(p => p.dataset.glLevel === 'red' || p.dataset.glLevel === 'off');
-    session.folded = folded.length;
-    session.foldedWords = folded.reduce((s, p) => s + (+p.dataset.glWords || 0), 0);
-    session.jobs = posts.filter(p => p.dataset.glJob && p.dataset.glLevel !== 'off').length;
-    session.fits = posts.filter(p => p.dataset.glFit && p.dataset.glLevel !== 'off').length;
-    drawStrip();
-  }
-  function minutesSaved() {
-    // reading at ~220 words a minute, plus ~6 seconds of deciding per folded post
-    return Math.max(1, Math.round(session.foldedWords / 220 + session.folded * 6 / 60));
+    if (r.catch) top.append(el('div', 'gl-catch', r.catch));
+    if (top.childNodes.length) post.prepend(top);
   }
 
-  // ---------- The strip at the top of the feed ----------
-  let strip;
-  function drawStrip() {
+  // Consecutive folded posts collapse into a single quiet row.
+  function group() {
+    const posts = feedPosts();
+    posts.forEach(p => { p.querySelectorAll(':scope > .gl-fold').forEach(n => n.remove()); p.classList.remove('gl-tucked'); });
+    let run = [];
+    const flush = () => {
+      if (!run.length) return;
+      const head = run[0];
+      run.slice(1).forEach(p => p.classList.add('gl-tucked'));
+      const reasons = [...new Set(run.map(p => p.dataset.glWhy).filter(Boolean))].slice(0, 3);
+      const row = el('div', 'gl-fold');
+      row.append(el('span', 'gl-fold-n', run.length === 1 ? '1 post folded' : run.length + ' posts folded'));
+      if (reasons.length) row.append(el('span', 'gl-fold-why', reasons.join(', ')));
+      const members = run.slice();
+      row.append(btn('gl-fold-open', 'Show', () => {
+        members.forEach(p => { p.dataset.glOpened = '1'; teach(postText(p), 1); done.delete(p); mark(p); });
+        group();
+      }));
+      head.prepend(row);
+      run = [];
+    };
+    posts.forEach(p => {
+      if (p.classList.contains('gl-folded')) run.push(p); else flush();
+    });
+    flush();
+    count();
+  }
+
+  // Opening something it folded is the only feedback it needs.
+  function teach(text, d) {
+    const k = state.purpose || 'none';
+    state.learned[k] = state.learned[k] || {};
+    for (const w of keywords(text)) state.learned[k][w] = Math.max(-3, Math.min(3, (state.learned[k][w] || 0) + d));
+    save();
+  }
+
+  // ---------- The one question ----------
+  let bar;
+  function count() {
+    if (!bar || asking) return;
+    const n = feedPosts().filter(p => p.classList.contains('gl-folded')).length;
+    const c = bar.querySelector('.gl-bar-count');
+    if (c) c.textContent = n ? n + ' folded' : '';
+  }
+
+  function drawBar() {
     const first = feedPosts()[0];
     if (!first || !first.parentElement) return;
-    if (!strip) strip = el('div', 'gl-strip');
-    if (!state.purpose) strip.dataset.editing = '1';
-    const editing = strip.dataset.editing === '1';
-    if (editing && strip.dataset.built === '1' && strip.parentElement === first.parentElement) return;
-    const key = JSON.stringify([state.purpose, state.custom, state.fit, session, showReceipt, strip.dataset.editing]);
-    if (strip.parentElement === first.parentElement && strip.dataset.key === key) return;
-    if (strip.parentElement !== first.parentElement) first.parentElement.insertBefore(strip, first);
-    strip.dataset.key = key;
-    strip.replaceChildren();
+    if (!bar) bar = el('div', 'gl-bar');
+    if (bar.parentElement !== first.parentElement || bar.nextElementSibling !== first) first.parentElement.insertBefore(bar, first);
+    const key = (asking ? 'ask' : 'line') + state.purpose + state.want;
+    if (bar.dataset.key === key) return count();
+    bar.dataset.key = key;
+    bar.replaceChildren();
+    asking ? drawAsk() : drawLine();
+  }
 
-    if (editing) { strip.dataset.built = '1'; return drawPicker(); }
-    strip.dataset.built = '';
-
+  function drawLine() {
+    const name = { jobs: 'Finding a job', people: 'Catching up', words: 'Following' }[state.purpose];
     const line = el('div', 'gl-line');
-    const name = state.purpose === 'custom' ? '“' + state.custom + '”' : PURPOSES[state.purpose].name;
-    line.append(el('span', 'gl-here', 'Here for ' + name));
-    const bits = [session.folded + ' folded'];
-    if (state.purpose === 'jobs') bits.unshift(session.jobs + ' job' + (session.jobs === 1 ? '' : 's') + (session.fits ? ', ' + session.fits + ' fit you' : ''));
-    line.append(el('span', 'gl-count', bits.join(' · ')));
-    line.append(el('span', 'gl-keys', 'J / K to jump'));
-    const right = el('span', 'gl-right');
-    right.append(btn('gl-link', showReceipt ? 'Hide receipt' : 'Receipt', () => { showReceipt = !showReceipt; drawStrip(); }),
-      btn('gl-link', 'Change', () => { strip.dataset.editing = '1'; strip.dataset.built = ''; drawStrip(); }));
-    line.append(right);
-    strip.append(line);
-    if (showReceipt) strip.append(receipt());
+    const label = el('span', 'gl-line-label', name);
+    line.append(label);
+    if (state.want) line.append(el('span', 'gl-line-want', state.want));
+    line.append(el('span', 'gl-bar-count'));
+    line.append(btn('gl-change', 'Change', () => { asking = true; drawBar(); }));
+    bar.append(line);
+    count();
   }
 
-  function receipt() {
-    const r = el('div', 'gl-receipt');
-    const rows = [
-      ['Posts read for you', session.read],
-      ['Folded away', session.folded],
-      ['Time saved', '~' + minutesSaved() + ' min'],
-    ];
-    if (state.purpose === 'jobs') rows.push(['Jobs found', session.jobs + (session.fits ? ' (' + session.fits + ' fit you)' : '')]);
-    r.append(el('div', 'gl-r-title', 'Greenlight receipt'));
-    rows.forEach(([k, v]) => { const row = el('div', 'gl-r-row'); row.append(el('span', null, k), el('b', null, String(v))); r.append(row); });
-    const copy = btn('gl-link', 'Copy to share', () => {
-      const txt = 'LinkedIn, minus the noise: ' + session.read + ' posts read for me, ' + session.folded + ' folded, ~' + minutesSaved() + ' min saved' +
-        (state.purpose === 'jobs' ? ', ' + session.jobs + ' jobs found' : '') + '. (Greenlight)';
-      try { navigator.clipboard.writeText(txt).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = txt; }); } catch (e) { copy.textContent = txt; }
+  function drawAsk() {
+    bar.append(el('div', 'gl-ask-q', 'What are you here for?'));
+    const opts = el('div', 'gl-opts');
+    const pick = (p, needsWords) => btn('gl-opt' + (state.purpose === p ? ' is-on' : ''), {
+      jobs: 'Find a job', people: 'Catch up with people', words: 'Something specific',
+    }[p], () => {
+      state.purpose = p;
+      if (!needsWords) { state.want = ''; finish(); return; }
+      showField(p);
     });
-    r.append(copy);
-    return r;
+    opts.append(pick('jobs', true), pick('people', false), pick('words', true));
+    bar.append(opts);
+    if (state.purpose === 'jobs' || state.purpose === 'words') showField(state.purpose);
   }
 
-  function drawPicker() {
-    strip.append(el('div', 'gl-q', 'What did you open LinkedIn for?'));
-    const row = el('div', 'gl-row');
-    for (const [k, p] of Object.entries(PURPOSES)) {
-      const b = btn('gl-choice' + (state.purpose === k ? ' gl-on' : ''), null, () => {
-        state.purpose = k; state.custom = ''; save();
-        row.querySelectorAll('.gl-choice').forEach(c => c.classList.toggle('gl-on', c === b));
-        if (k !== 'jobs') { done(); } else drawFit();
-      });
-      b.append(el('b', null, p.name), el('small', null, p.hint));
-      row.append(b);
-    }
-    strip.append(row);
-    const own = el('form', 'gl-own');
+  function showField(p) {
+    bar.querySelector('.gl-field')?.remove();
+    bar.querySelectorAll('.gl-opt').forEach((o, i) => o.classList.toggle('is-on', ['jobs', 'people', 'words'][i] === p));
+    const f = el('form', 'gl-field');
     const input = el('input');
-    input.placeholder = 'Or your own words: AI, product, Bangalore';
-    input.value = state.custom;
-    own.append(input, el('button', 'gl-go', 'Use'));
-    own.onsubmit = e => { e.preventDefault(); if (!input.value.trim()) return; state.custom = input.value.trim(); state.purpose = 'custom'; save(); done(); };
-    strip.append(own);
-    if (state.purpose === 'jobs') drawFit();
+    input.placeholder = p === 'jobs' ? 'Which job? e.g. technical writer, Bangalore' : 'What do you care about? e.g. AI, design, startups';
+    input.value = state.want;
+    f.append(input, el('button', 'gl-go', 'Done'));
+    f.onsubmit = e => { e.preventDefault(); state.want = input.value.trim(); finish(); };
+    bar.append(f);
+    setTimeout(() => input.focus(), 0);
   }
 
-  function drawFit() {
-    strip.querySelector('.gl-fitform')?.remove();
-    const f = el('form', 'gl-fitform');
-    f.append(el('div', 'gl-sub', 'Your fit, once. Matching jobs get marked.'));
-    const field = (key, ph) => { const i = el('input'); i.placeholder = ph; i.value = state.fit[key]; i.name = key; return i; };
-    const grid = el('div', 'gl-fitgrid');
-    grid.append(field('role', 'Role: technical writer'), field('skills', 'Skills: API docs, SQL'), field('city', 'City: Bangalore, remote'));
-    f.append(grid, el('button', 'gl-go', 'Start'));
-    f.onsubmit = e => {
-      e.preventDefault();
-      ['role', 'skills', 'city'].forEach(k => state.fit[k] = f.elements[k].value.trim());
-      save(); done();
-    };
-    strip.append(f);
+  function finish() {
+    if (state.purpose === 'words' && !state.want) return;
+    asking = false; save();
+    feedPosts().forEach(p => { delete p.dataset.glOpened; done.delete(p); mark(p); });
+    group(); drawBar();
   }
-
-  function done() { delete strip.dataset.editing; strip.dataset.built = ''; remarkAll(); }
-  function remarkAll() {
-    feedPosts().forEach(p => { seen.delete(p); mark(p, true); });
-    strip && (strip.dataset.key = '');
-    tally();
-  }
-
-  // ---------- J / K: jump between posts worth your time ----------
-  document.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const t = e.target;
-    if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
-    if (e.key !== 'j' && e.key !== 'k') return;
-    const worth = feedPosts().filter(p => p.dataset.glLevel === 'green');
-    if (!worth.length) return;
-    const y = 90;
-    const tops = worth.map(p => p.getBoundingClientRect().top);
-    let target = e.key === 'j' ? worth.find((p, i) => tops[i] > y + 4) : [...worth].reverse().find((p, i) => tops[worth.length - 1 - i] < y - 4);
-    if (!target) return;
-    e.preventDefault();
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    target.classList.add('gl-flash');
-    setTimeout(() => target.classList.remove('gl-flash'), 900);
-  });
 
   // ---------- Run ----------
   function tick() {
-    if (!window.__glDemo && !/^\/feed/.test(location.pathname)) { strip?.remove(); return; }
-    if (state.purpose && strip?.dataset.editing !== '1') feedPosts().forEach(p => mark(p));
-    drawStrip();
+    if (!window.__glDemo && !/^\/feed/.test(location.pathname)) { bar?.remove(); return; }
+    if (!state.purpose) asking = true;
+    drawBar();
+    if (asking) return;
+    feedPosts().forEach(mark);
+    group();
   }
   store.get(saved => {
-    if (saved) state = Object.assign(state, saved, { fit: Object.assign(state.fit, saved.fit || {}) });
+    if (saved) state = Object.assign(state, saved);
     tick();
     let pending = false;
-    new MutationObserver(() => {
+    new MutationObserver(muts => {
       if (pending) return;
+      if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.className && /\bgl-/.test(n.className)))) return;
       pending = true;
       setTimeout(() => { pending = false; tick(); }, 400);
     }).observe(document.body, { childList: true, subtree: true });
