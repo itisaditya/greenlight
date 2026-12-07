@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Greenlight",
+  "version": "0.5.0",
+  "description": "Traffic signals for your feed. Read, skim or skip. For people who refuse to be manipulated.",
+  "permissions": ["sidePanel", "storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Greenlight" },
+  "side_panel": { "default_path": "panel.html" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["engine.js", "modes.js", "content.js", "floatbar.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

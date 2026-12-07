@@ -1,0 +1,26 @@
+.gl-post { position: relative; }
+.gl-badge {
+  display: inline-block; margin: 6px 8px; padding: 3px 10px;
+  font: 600 12px/1.6 Georgia, 'Times New Roman', serif;
+  border-radius: 3px; border: 1.5px solid currentColor; background: #fffdf7;
+  cursor: help; z-index: 9999; letter-spacing: .02em;
+}
+.gl-green  { color: #1f6b35; }
+.gl-yellow { color: #8a6400; }
+.gl-red    { color: #a3261c; }
+.gl-page { position: fixed; top: 12px; right: 12px; box-shadow: 2px 2px 0 rgba(0,0,0,.15); }
+.gl-shortlabel { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 99999;
+  padding: 8px 14px; font: 700 15px/1.3 Georgia, serif; background: #fffdf7; border: 2px solid currentColor;
+  border-radius: 6px; box-shadow: 2px 2px 0 rgba(0,0,0,.25); max-width: 92vw; text-align: center; }
+/* Floating forecast bar (phone + desktop) */
+.gl-bar { position: fixed; left: 8px; right: 8px; bottom: 12px; z-index: 99999; background: #0d5c3f; color: #fff;
+  font: 600 15px/1.35 Georgia, serif; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: 520px; margin: 0 auto; }
+.gl-bar .gl-head { padding: 12px 14px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.gl-bar .gl-sub { font-weight: 400; font-size: 13px; opacity: .9; }
+.gl-bar .gl-body { padding: 0 14px 12px; display: none; }
+.gl-bar.open .gl-body { display: block; }
+.gl-bar .gl-lbl { font-size: 12px; opacity: .8; margin: 8px 0 4px; }
+.gl-bar .gl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-bar button { font: 600 14px Georgia, serif; min-height: 40px; padding: 0 12px; border-radius: 20px; border: 1.5px solid #fff;
+  background: transparent; color: #fff; cursor: pointer; }
+.gl-bar button.on { background: #fff; color: #0d5c3f; }
