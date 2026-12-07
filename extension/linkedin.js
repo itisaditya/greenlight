@@ -1,4 +1,4 @@
-// Greenlight for LinkedIn, v0.9.1.
+// Greenlight for LinkedIn, v0.9.2.
 // For job seekers: find the real openings in your feed, see the fake ones for what they are,
 // and let everything else get out of the way. One quiet layer instead of four extensions.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -219,6 +219,9 @@
       const fits = fitsWant(text);
       if (a.level === 'scam') return { show: 'fold', why: 'scam signs', a };
       if (a.level === 'fake') return { show: 'fold', why: 'bait', a };
+      // Jobs mode answers one question: can I act on this? Talking about hiring isn't an opening.
+      const noRoute = a.flags.some(f => /no way to apply/.test(f.words)) && !a.flags.some(f => /DM/.test(f.words));
+      if (state.mode === 'jobs' && !a.gig && noRoute) return { show: 'fold', why: 'no way to apply', a };
       if (state.mode === 'jobs' && wantWords().length && !fits.length) return { show: 'fold', why: 'other roles', a };
       return { show: a.level === 'real' ? 'good' : 'plain', a, fits };
     }
