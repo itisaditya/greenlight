@@ -12,6 +12,9 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
 - Read-only. The extension never likes, follows, comments, messages, opens links, scrolls or submits anything.
 - Ads stay exactly as LinkedIn shows them: no label, not counted, never folded (LinkedIn's terms forbid obscuring ads).
 - Never hide feed posts with display:none. A folded post keeps a slim row, or LinkedIn stops loading more posts.
+  Even slim rows can leave LinkedIn's "end of feed" marker in view after a load, and LinkedIn waits for it to leave
+  and come back. nudge() handles that: while you are at the end with a bucket picked, it stretches our own tail element
+  for a moment. It never scrolls the page and stops when the end is off screen.
 - ₹0. No paid APIs, no API keys. Nothing leaves the browser.
 - Never claim "this is AI-written". Report patterns and information quality.
 - Real people's posts used for testing never go into this repo.

@@ -61,6 +61,22 @@ const notJobs = [
  "Freshers keep paying fees for internships that teach nothing. Companies, please stop charging students to learn. This has to change.",
  "Save this for your next n8n hire: 7 questions I ask every automation developer before I give them access to production.",
 ];
+// v0.11, from the live check: a question for the comments is not bait, a vendor pitch is selling, a milestone is personal news.
+state.want = 'GTM, pre-sales, n8n, automation, AI agent, Clay';
+const reasons = [
+ ['not bait', "Asked in an AI engineer interview: your agent has a send_email tool and a user uploads a PDF with hidden instructions. How do you stop it? Treat documents as data, allow-list recipients, confirm side effects, and keep the tool away from the model that reads untrusted files. Drop your take in the comments."],
+ ['selling a service', "Finish the year strong. At Northwind Data, we're helping businesses with B2B data, enrichment and email campaigns so your 2027 pipeline starts full. December Special: explore our data before the year ends. Interested? Comment \"2027\" or send us a DM."],
+ ['personal news', "Grateful today! Upwork just congratulated me on reaching $10,000 in total earnings. Two years of proposals, rejections and learning AI automation, CRM systems and voice agents for clients. One milestone done, many more to go! #Upwork #AIAutomation"],
+];
+let rs = 0;
+for (const [want, t] of reasons) {
+  const r = classify(t, {});
+  const got = r.show === 'bait' ? 'bait' : r.why;
+  const okR = want === 'not bait' ? r.show !== 'bait' : got === want;
+  rs += okR;
+  console.log((okR ? 'ok  ' : 'FAIL') + ' ' + want + ' -> ' + r.cat + ' / ' + (r.why || '') + '  :: ' + t.slice(0, 50));
+}
+console.log('reasons ' + rs + '/' + reasons.length);
 let nj = 0;
 for (const t of notJobs) {
   const r = classify(t, {});

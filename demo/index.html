@@ -195,7 +195,7 @@ body.raw .gl-good{box-shadow:0 0 0 1px rgba(0,0,0,.08)!important}
 <li><b>Your words set the field</b>It knows GTM, presales, automation and docs. For anything else it goes by the words you type.</li>
 </ul></div>
 </div>
-<div class="tested"><h3>Tested on real LinkedIn</h3><p>Read-only, on 117 real posts from a LinkedIn feed and searches, each sorted by hand before the rules ran. On the 56 it had never seen, 0.10 put 73% in the right bucket. This version got 77% on its first try and 98% after fixing what those posts showed. Job verdicts on posts that are not openings: 10 of 56 in 0.10, none now.</p></div>
+<div class="tested"><h3>Tested on real LinkedIn</h3><p>Read-only, on 153 real posts from a LinkedIn feed and searches, each sorted by hand before the rules ran. On 56 it had never seen, 0.10 put 73% in the right bucket; this version 77% on its first try and 98% after fixing what they showed. Then live on the feed: 21 of 22 new posts right, 8 of 8 ads left alone. Job verdicts on posts that are not openings: 10 of 56 in 0.10, none of 78 now.</p></div>
 <p class="demo-note">This page is a sample feed with made-up people and companies. To show the memory, it pretends you've seen the Orbitly post before.</p>
 <button class="reset" id="reset">Start over</button>
 </div>
@@ -354,7 +354,7 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   // Someone looking for work (a fellow job seeker, not an opening).
   const SEEKER = /#open\s?to\s?work|\bopen to work\b|\bi('?m| am) (now |actively |currently )?(looking|seeking|searching) (for )?(a |an |new |my next )?([\w-]+ ){0,3}(job|role|position|opportunit\w*)s?\b|\bseeking (new )?(job )?opportunit|\bhelp me find\b|\b(i was|i got|i'?ve been|recently) laid off\b|\bmy last day (at|with)\b|\b(know|knows) (anyone|someone|of anyone) (who'?s |who is |that'?s )?hiring\b|\bany(one)? (leads|referrals?) (for|would)\b|\bif your (team|company|org\w*) is hiring\b|\b(share|give) (me )?a referral\b|\brefer me\b/i;
   // Personal news: a new job, a goodbye, a promotion.
-  const MY_NEWS = /\b(started|starting) a new (position|role|job)\b|\bhappy to share (that )?i('?ve| have) (started|joined)\b|\b(thrilled|excited|happy|delighted|humbled) to (announce|share) (that )?i('?ve| have)? ?(joined|started|accepted)\b|\bstepped (away|down) from\b|\bwork anniversary\b|\bgot promoted\b|\bi('?ve| have) been promoted\b/i;
+  const MY_NEWS = /\b(started|starting) a new (position|role|job)\b|\bhappy to share (that )?i('?ve| have) (started|joined)\b|\b(thrilled|excited|happy|delighted|humbled) to (announce|share) (that )?i('?ve| have)? ?(joined|started|accepted)\b|\bstepped (away|down) from\b|\bwork anniversary\b|\bgot promoted\b|\bi('?ve| have) been promoted\b|\b(reached|reaching|crossed|crossing|hit)\s+[$₹]?[\d,.]+\s?k?\+?\s+(in\s+)?(total\s+)?(earnings|followers|connections|subscribers)\b/i;
   const WE_HIRE = /\b(we'?re|we are|i'?m|i am)\s+(now\s+|actively\s+|currently\s+|also\s+|still\s+)?(hiring|recruiting)\b/i;
   const PERSONAL_MAIL = /@(gmail|yahoo|outlook|hotmail|rediffmail|ymail|protonmail|proton|icloud)\./i;
   const CITY_WORDS = 'bangalore|bengaluru|mumbai|pune|hyderabad|chennai|delhi|new delhi|gurgaon|gurugram|noida|kolkata|kochi|ahmedabad|jaipur|chandigarh|indore|coimbatore|remote|hybrid';
@@ -442,7 +442,8 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   // People selling their own services. Two signs, or one strong one, make a sales pitch.
   const SELLER = [
     /^[^\p{L}]*about me\b/imu,
-    /\b(i|we) help (businesses|companies|founders|brands|teams|coaches|agencies|startups|creators|b2b|saas|you)\b/i,
+    /\b(i|we)('re| are)? help(ing)? (businesses|companies|founders|brands|teams|coaches|agencies|startups|creators|b2b|saas|you)\b/i,
+    /\binterested\?\s*(comment|dm|message|reach out|book|contact|drop)\b|\b(special|limited[- ]time) offer\b|\b(december|holiday|festive|diwali|new year|year[- ]end) (special|offer|sale)\b/i,
     /\b(my|our) services\b|\bservices (i|we) offer\b|\bwe offer\b|\bwhat i (offer|focus on|do)\b/i,
     /\bbook a (free )?(call|consultation|demo|discovery call)\b|\bfree (audit|consultation|strategy call)\b/i,
     /\bhire me\b|\b(i'?m|i am) (currently )?(available|open) for (new )?(projects|work|clients|freelance|collaborations?)\b|\bdm me (if|for) (you need|your|a free)\b|\blet'?s (work together|build (it|yours) together)\b/i,
@@ -641,12 +642,13 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   }
 
   // ---------- Bait outside job posts: "comment X and I'll send the PDF" ----------
+  const GATED = /\b(i'?ll|i will|we'?ll|we will)\s+(send|dm|share|message|email|drop|give)\b|\bso (i|we) can (send|dm|share)\b|\b(to get|to receive|to unlock|for (instant )?access)\b|\band get (it|the|a|your)\b/i;
   function catchLine(text) {
     const asks = [];
     if (/\bcomment\s+["“'‘]([\w-]{1,20})["”'’]|\bdrop (a|an|your) ["“'‘]?\w+["”'’]? (below|in the comments)|\btype ["“'‘]?\w+["”'’]? (below|in the comments)/i.test(text) || /\b[Cc]omment\s+[A-Z0-9][A-Z0-9-]{1,19}\b/.test(text)) asks.push('a comment');
     if (/\bfollow (me|for more|\w+ for)|must be following|make sure (you'?re|you are) following/i.test(text)) asks.push('a follow');
     if (/\b(repost|reshare)\b|♻️/i.test(text)) asks.push('a repost');
-    if (!asks.length) return null;
+    if (!asks.length || !GATED.test(text)) return null;   // "drop your take in the comments" is a question, not a gate
     let prize = (text.match(/\b(pdf|guide|template|checklist|roadmap|notes|cheat ?sheet|e-?book|playbook|resources?|course|swipe file|blueprint|workflow|prompts?|database|list)\b/i) || [])[0];
     if (!prize) return null;
     prize = /^pdf$/i.test(prize) ? 'PDF' : prize.toLowerCase();
@@ -879,17 +881,35 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     saveJobs();
   }
 
-  // While one bucket is showing, keep a screen of room under the last post, so there is always somewhere to scroll
-  // and LinkedIn's "load more" keeps firing even when most posts are folded.
+  // While one bucket is showing, keep a screen of room under the last post, so there is always somewhere to scroll.
+  let tailSeen = null, lastNudge = 0;
   function tail(posts) {
     let t = document.querySelector('.gl-tail');
-    if (!state.pick || asking || !posts.length) { t?.remove(); return; }
+    if (!state.pick || asking || !posts.length) { if (t) { tailSeen?.unobserve(t); t.remove(); } return; }
     if (!t) {
       t = el('div', 'gl-tail');
       t.append(el('div', 'gl-tail-note', 'Scroll for more. New posts are sorted as they load.'));
+      if ('IntersectionObserver' in window) {
+        tailSeen = tailSeen || new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) nudge(); });
+        tailSeen.observe(t);
+      }
     }
     const last = posts[posts.length - 1];
     if (last.nextElementSibling !== t) last.after(t);
+    nudge();
+  }
+  // LinkedIn loads more posts when the end of the feed comes into view. Folded rows are short, so after a load the end
+  // can stay in view and LinkedIn waits for it to leave and come back. While you are at the end with a bucket picked,
+  // this pushes the end out of view for a moment and brings it back, which is what scrolling would do. It never
+  // scrolls the page, and it stops as soon as the end is off screen.
+  function nudge() {
+    const t = document.querySelector('.gl-tail');
+    if (!t || !state.pick || asking || Date.now() - lastNudge < 1500) return;
+    const r = t.getBoundingClientRect();
+    if (!r.height || r.top > innerHeight || r.bottom < 0) return;
+    lastNudge = Date.now();
+    t.style.height = '9000px';
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { t.style.height = ''; }, 80)));
   }
 
   // ---------- The bar ----------
