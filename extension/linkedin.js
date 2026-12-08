@@ -1,4 +1,4 @@
-// Greenlight for LinkedIn, v0.16.
+// Greenlight for LinkedIn, v0.17.
 // Sorts your feed into Apply, Gigs, Worth reading and Noise, and gives every post one line that says why.
 // A panel in the right column lists each bucket as cards; tap a card to jump to its post.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -789,6 +789,11 @@
     const proof = /\b(portfolio|work samples|samples|past work|case stud(y|ies))\b/i.test(t) ? 'with your portfolio' : '';
     return { ask: cap(clip(ask, 96)), terms: (money || span || (/\bpaid\b/i.test(t) ? 'Paid' : '')).trim().replace(/[.,]+$/, ''), reach: [reach, proof].filter(Boolean).join(' ') };
   }
+  // A warning in two words, for the card. The full sentence shows when you open it.
+  const SHORT_WARN = [[/personal email/, 'personal email'], [/ is not /, 'lookalike link'], [/DM for details/, 'DM only'],
+    [/Google Form/, 'Google Form'], [/WhatsApp/, 'WhatsApp'], [/comment instead/, 'comment bait'], [/follow before/, 'follow first'],
+    [/weeks old/, 'old post'], [/in the comments/, 'link in comments'], [/careers page/, 'careers page']];
+  const shortWarn = w => (SHORT_WARN.find(([re]) => re.test(w)) || [null, 'check'])[1];
   // How fresh a gig is matters: the first good replies usually win it.
   function freshness(age) {
     if (!age) return '';
@@ -939,6 +944,14 @@
       if (age && age.days >= 14) warn.push(Math.round(age.days / 7) + ' weeks old, may be filled');
       card.note = warn.length ? cap(warn.slice(0, 2).join('; ')) : '';
       card.seenTimes = mem ? mem.days.length : 1;
+      // For the icon ticket: short facts on the card, the full sentences only when you open it
+      card.place = d.place || '';
+      card.exp = d.exp || '';
+      const risks = warn.filter(w => w !== a.routeNote);   // how to apply is not a warning
+      card.warnShort = risks.length ? shortWarn(risks[0]) : '';
+      card.detail = [VERDICT[a.level] + '.', ...warn.map(w => cap(w) + '.'),
+        mem && mem.days.length >= 2 ? 'Seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + (mem.days.length >= 3 ? ': a repeat post can mean a ghost job.' : '.') : '',
+        seen ? 'Read from the picture.' : PIC_NOTE[pic] ? cap(PIC_NOTE[pic]) + '.' : ''].filter(Boolean).join(' ');
       if (a.gig) {
         const g = gigFacts(text);
         card.role = d.role || 'A paid project';
@@ -946,6 +959,11 @@
         card.where = g.ask;
         card.reach = g.reach;
         card.fresh = freshness(age);
+        card.age = age?.label || '';
+        card.early = !!age && age.days <= 1;
+        card.late = !!age && age.days > 4;
+        card.dm = /\bDM\b/.test(g.reach);
+        card.detail = [g.ask ? g.ask + '.' : '', g.reach ? g.reach + '.' : '', card.late ? 'Posted ' + age.label + ' ago: it may be taken.' : ''].filter(Boolean).join(' ');
         if (card.href) card.word = /^mailto:/.test(card.href) ? 'Email' : 'Open link';
       }
     } else {
@@ -1045,34 +1063,101 @@
     return true;
   }
 
-  // The panel answers one question: is anything here worth my time? One big answer, four phrases to switch between.
-  const VIEWS = {
-    apply: { color: '#1f7a4d', phrase: n => n + ' to apply', hero: n => n === 1 ? 'opening worth applying to' : 'openings worth applying to' },
-    gigs: { color: '#2b59c3', phrase: n => n + (n === 1 ? ' gig' : ' gigs'), hero: n => n === 1 ? 'paid project in your field' : 'paid projects in your field' },
-    read: { color: '#9a5b00', phrase: n => n + ' worth reading', hero: n => n === 1 ? 'post worth your time' : 'posts worth your time' },
-    noise: { color: '#3a3a3a', phrase: n => n + ' skipped', hero: () => '' },
+  // ---------- Icons: drawn here in one stroke style, no emoji, no icon font ----------
+  const ICONS = {
+    apply: 'M21 3 3 10.5l7 2.5 2.5 7L21 3ZM10 13l4.5-4.5',
+    gigs: 'M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z',
+    read: 'M3 5.5c2.5-1 5.5-1 9 1 3.5-2 6.5-2 9-1V19c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1V5.5ZM12 6.5V20',
+    noise: 'M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21V3ZM9 8h6M9 12h6',
+    check: 'm7 12.5 3.2 3.2L17 9', excl: 'M12 6.5v7M12 17.5v.1', cross: 'M8.5 8.5l7 7M15.5 8.5l-7 7',
+    pin: 'M12 21s-6-5.3-6-10.5a6 6 0 0 1 12 0C18 15.7 12 21 12 21ZM9.8 10.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0',
+    bag: 'M5.5 7h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17',
+    clock: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M12 7.5V12l3 2',
+    sprout: 'M12 20v-7M12 13c0-3.5-2.5-6-6.5-6 0 3.5 2.5 6 6.5 6ZM12 11c0-3 2-5.5 6-5.5 0 3-2 5.5-6 5.5Z',
+    hourglass: 'M7 3h10M7 21h10M8 3v2.5a4 4 0 0 0 1.5 3.1L12 10.5l2.5-1.9A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.5-3.1l2.5-1.9 2.5 1.9a4 4 0 0 1 1.5 3.1V21',
+    ghost: 'M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 20ZM10 10.5v.1M14 10.5v.1',
+    warn: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M12 8v4.5M12 15.8v.1',
+    star: 'm12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8L12 4Z',
+    image: 'M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2ZM7.4 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M4 18l5-5 4 4 3-3 4 4',
+    arrow: 'M7 17 17 7M9 7h8v8', mail: 'M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 7l8 6 8-6',
+    dm: 'M5 18.5V6.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3Z', down: 'M12 5v14M6 13l6 6 6-6',
+    tune: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+    lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3',
+    chevron: 'm9 6 6 6-6 6',
+    hook: 'M16 3v10.5a5 5 0 0 1-10 0V11M6 11 3.8 13.5M14 3h4', wind: 'M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7',
+    hash: 'M9 4 7 20M17 4l-2 16M4.5 9h15M3.5 15h15', off: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M6 6l12 12',
+    tag: 'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9-8-8ZM7.1 8.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0',
+    search: 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5 5',
+    confetti: 'M4 20 8.5 8l7.5 7.5L4 20ZM13 4.5c.5 1.5 0 3-1.5 3.5M19.5 11c-1.5-.5-3 0-3.5 1.5M17 4l.5 1.5M20 7.5l-1.5.5',
   };
+  const SVG = 'http://www.w3.org/2000/svg';
+  function icon(name, cls) {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'gl-ic' + (cls ? ' ' + cls : ''));
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('d', ICONS[name]);
+    s.append(p);
+    return s;
+  }
+  // Words a screen reader says, that the eye gets from an icon instead
+  const quiet = text => el('span', 'gl-sr', text);
+
+  // The panel: three icon tabs with counts, a ring for what you've seen, the list, and one line for what was skipped.
+  const VIEWS = {
+    apply: { color: '#1f7a4d', label: 'Apply' },
+    gigs: { color: '#2b59c3', label: 'Gigs' },
+    read: { color: '#8a5300', label: 'Read' },
+    noise: { color: '#3a3a3a', label: 'Skipped' },
+  };
+  const GROUP_ICON = { 'Bait and scams': 'hook', 'Your topics, but not your work': 'hash', 'Openings, not yours': 'bag',
+    'People looking for work': 'search', 'Personal news': 'confetti', 'Selling something': 'tag', 'Filler': 'wind', 'Not your topics': 'off', 'Other': 'off' };
   let openGroup = null;   // which line of the receipt is unfolded
+  let openCard = null;    // which ticket shows its full sentences
+  let showWords = false;  // the row of your words under the header
   function drawTabs() {
     const head = el('div', 'gl-head');
-    head.append(brand(), el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'),
-      btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
-    const hero = el('div', 'gl-hero');
-    hero.append(el('div', 'gl-hero-n'), el('div', 'gl-hero-w'), el('div', 'gl-hero-sub'));
-    const phrases = el('div', 'gl-phrases');
-    for (const [key] of CATS) {
-      const ph = btn('gl-ph' + (state.pick === key ? ' is-on' : ''), '', () => {
-        state.pick = key; openGroup = null; save(); drawPanel();
-        panel.querySelector('.gl-list').scrollTop = 0;
-        const b = buddy(), n = panel.querySelector('.gl-hero-n');
-        if (b && n) key === 'noise' ? b.refuse(n, 'no') : n.textContent === '0' ? b.refuse(n, 'empty') : b.hatch(n);
-      });
-      ph.dataset.cat = key;
-      ph.style.setProperty('--gl-c', VIEWS[key].color);
-      phrases.append(ph);
+    const words = el('div', 'gl-words');
+    words.hidden = !showWords;
+    (state.want ? wantWords() : ['everything']).forEach(w => words.append(el('span', 'gl-chip', w)));
+    words.append(btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
+    const tune = btn('gl-tune', null, () => {
+      showWords = !showWords;
+      words.hidden = !showWords;
+      tune.setAttribute('aria-expanded', String(showWords));
+    });
+    tune.append(icon('tune'));
+    tune.setAttribute('aria-label', 'Your words');
+    tune.setAttribute('aria-expanded', String(showWords));
+    tune.title = 'Your words';
+    head.append(brand(), el('span', 'gl-sp'), tune);
+
+    const tabs = el('div', 'gl-tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const key of ['apply', 'gigs', 'read']) {
+      const t = btn('gl-ph gl-tab' + (state.pick === key ? ' is-on' : ''), null, () => pick(key));
+      t.dataset.cat = key;
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(state.pick === key));
+      t.style.setProperty('--gl-c', VIEWS[key].color);
+      t.append(icon(key), el('span', 'gl-n', '0'), el('span', 'gl-tab-w', VIEWS[key].label));
+      tabs.append(t);
     }
-    const finishLine = el('div', 'gl-done');
-    panel.append(head, hero, phrases, finishLine, el('div', 'gl-list'), el('div', 'gl-foot', 'Sorted on this computer. Nothing leaves your browser.'));
+    // What was skipped is one line, not a tab: tap it to read the receipt, tap again to go back.
+    const skip = btn('gl-ph gl-skip' + (state.pick === 'noise' ? ' is-on' : ''), null, () => pick(state.pick === 'noise' ? 'apply' : 'noise'));
+    skip.dataset.cat = 'noise';
+    skip.setAttribute('aria-expanded', String(state.pick === 'noise'));
+    skip.append(icon('noise'), el('span', 'gl-n', '0'), el('span', 'gl-skip-w', 'skipped'), icon('chevron', 'gl-chev'));
+    const foot = el('div', 'gl-foot');
+    foot.append(icon('lock', 'gl-ic-s'), el('span', 'gl-foot-t', 'Sorted on this computer'));
+    panel.append(head, words, tabs, el('div', 'gl-done'), el('div', 'gl-list'), skip, foot);
+  }
+  function pick(key) {
+    state.pick = key; openGroup = null; openCard = null; save(); drawPanel();
+    panel.querySelector('.gl-list').scrollTop = 0;
+    const b = buddy(), n = panel.querySelector('.gl-ph[data-cat="' + key + '"] .gl-n');
+    if (b && n) key === 'noise' ? b.refuse(n, 'no') : n.textContent === '0' ? b.refuse(n, 'empty') : b.hatch(n);
   }
 
   // What an empty view says, told apart: still loading, no posts found at all, only ads so far, or nothing yours yet.
@@ -1083,7 +1168,25 @@
         : 'Can’t find any posts on this page. If your feed is showing, LinkedIn may have changed its layout.';
       return 'Only ads and LinkedIn’s own boxes so far. Scroll and it keeps sorting.';
     }
-    return state.pick === 'noise' ? 'Nothing skipped in what has loaded so far.' : 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.';
+    return state.pick === 'noise' ? 'Nothing skipped yet.' : 'Nothing here yet. Scroll the feed and it keeps counting.';
+  }
+
+  // A ring that fills as you see the posts worth your time
+  function ring(done, total) {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 22 22');
+    s.setAttribute('class', 'gl-ring');
+    s.setAttribute('aria-hidden', 'true');
+    const c = (stroke, dash) => {
+      const e = document.createElementNS(SVG, 'circle');
+      e.setAttribute('cx', '11'); e.setAttribute('cy', '11'); e.setAttribute('r', '9');
+      e.setAttribute('fill', 'none'); e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', '3');
+      if (dash) { e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-dasharray', dash); }
+      return e;
+    };
+    const len = 2 * Math.PI * 9, part = total ? Math.max(.001, done / total) * len : 0;
+    s.append(c('#e7e4dd'), c('#1f7a4d', part.toFixed(1) + ' ' + len.toFixed(1)));
+    return s;
   }
 
   function refresh() {
@@ -1091,13 +1194,13 @@
     const of = key => all.filter(e => e.cat === key);
     const skipped = of('noise');
     const back = minutesOf(skipped.reduce((n, e) => n + (e.info.words || 0), 0));
-    // Phrases, with a small bump when one grows
-    for (const [key] of CATS) {
+    // Counts, with a small bump when one grows
+    for (const key of Object.keys(VIEWS)) {
       const n = of(key).length, ph = panel.querySelector('.gl-ph[data-cat="' + key + '"]');
       if (!ph) continue;
-      const text = VIEWS[key].phrase(n);
-      if (ph.textContent !== text) {
-        ph.textContent = text;
+      const num = ph.querySelector('.gl-n');
+      if (num.textContent !== String(n)) {
+        num.textContent = String(n);
         if (last[key] != null && n > last[key]) {
           ph.classList.remove('gl-bump'); void ph.offsetWidth; ph.classList.add('gl-bump');
           if ((key === 'apply' || key === 'gigs') && buddy()) buddy().peek(ph);
@@ -1105,46 +1208,44 @@
       }
       last[key] = n;
       ph.classList.toggle('gl-zero', n === 0);
+      ph.setAttribute('aria-label', n + ' ' + (key === 'noise' ? 'skipped' : key === 'read' ? 'worth reading' : key === 'apply' ? 'to apply' : n === 1 ? 'gig' : 'gigs'));
     }
-    // The big answer for the view you picked
-    const mine = of(state.pick), v = VIEWS[state.pick];
-    const heroN = panel.querySelector('.gl-hero-n'), heroW = panel.querySelector('.gl-hero-w'), heroS = panel.querySelector('.gl-hero-sub');
-    heroN.style.color = v.color;
-    if (state.pick === 'noise') {
-      heroN.textContent = skipped.length ? back + ' min' : '0';
-      heroW.textContent = skipped.length ? 'back, from ' + skipped.length + (skipped.length === 1 ? ' post' : ' posts') + ' you didn\u2019t need' : 'Nothing skipped yet';
-      heroS.textContent = '';
-    } else {
-      heroN.textContent = String(mine.length);
-      heroW.textContent = v.hero(mine.length);
-      const fresh = mine.filter(e => !e.seen).length;
-      heroS.textContent = state.pick === 'read' && mine.length
-        ? 'About ' + minutesOf(mine.reduce((n, e) => n + e.info.words, 0)) + ' min of reading'
-        : mine.length && fresh && fresh < mine.length ? fresh + ' you haven\u2019t seen yet' : '';
-    }
-    // The finish line, said only as far as it is true: Greenlight knows the posts loaded so far, not the whole feed.
+    const skipW = panel.querySelector('.gl-skip-w');
+    const skipText = skipped.length ? 'skipped · ' + back + ' min back' : 'skipped';
+    if (skipW && skipW.textContent !== skipText) skipW.textContent = skipText;
+
+    // The ring, said only as far as it is true: Greenlight knows the posts loaded so far, not the whole feed.
     const worth = all.filter(e => e.cat !== 'noise');
-    const caught = !waiting && all.length >= 8 && worth.every(e => e.seen);
+    const seenN = worth.filter(e => e.seen).length;
+    const caught = !waiting && all.length >= 8 && seenN === worth.length;
     const doneEl = panel.querySelector('.gl-done');
-    const doneText = waiting ? 'Sorting ' + waiting + ' more\u2026'
-      : !caught ? ''
-      : worth.length ? 'You\u2019re caught up: you\u2019ve seen everything worth your time in the ' + all.length + ' posts loaded so far' + (skipped.length ? ', and skipped ' + back + ' min of the rest.' : '.')
-      : 'Nothing worth your time in the ' + all.length + ' posts loaded so far.';
-    if (doneEl.dataset.text !== doneText) {
-      doneEl.dataset.text = doneText;
+    const doneKey = waiting ? 'w' + waiting : caught ? 'c' + all.length + '|' + worth.length : worth.length ? 's' + seenN + '/' + worth.length : '';
+    if (doneEl.dataset.k !== doneKey) {
+      doneEl.dataset.k = doneKey;
       doneEl.replaceChildren();
-      if (doneText) doneEl.append(doneText);
-      if (caught) doneEl.append(el('span', 'gl-done-more', 'LinkedIn loads more as you scroll, and Greenlight keeps sorting.'));
-      doneEl.classList.toggle('is-on', caught);
-      doneEl.classList.toggle('is-busy', !!waiting);
-      if (caught && buddy()) buddy().cheer(doneEl);
+      doneEl.className = 'gl-done' + (caught ? ' is-on' : waiting ? ' is-busy' : worth.length ? ' is-ring' : '');
+      doneEl.removeAttribute('title');
+      if (waiting) doneEl.append(el('span', 'gl-spin'), el('span', 'gl-done-w', 'Sorting ' + waiting + ' more…'));
+      else if (caught) {
+        const tick = el('span', 'gl-done-tick');
+        tick.append(icon('check'));
+        doneEl.append(tick, el('span', 'gl-done-w', worth.length ? 'Caught up' : 'Nothing for you'), el('span', 'gl-done-of', '· ' + all.length + ' loaded'));
+        doneEl.title = (worth.length ? 'You’ve seen every post worth your time among the ' : 'Nothing worth your time among the ') + all.length +
+          ' posts loaded so far. LinkedIn loads more as you scroll, and Greenlight keeps sorting.';
+        if (buddy()) buddy().cheer(doneEl);
+      } else if (worth.length) {
+        doneEl.append(ring(seenN, worth.length), el('span', 'gl-done-w', seenN + ' of ' + worth.length), el('span', 'gl-done-of', 'seen'));
+        doneEl.title = 'Posts worth your time that have been on your screen';
+      }
     }
     // If the meaning check is resting after errors, say so: the sorting is plainer until it comes back.
-    const foot = panel.querySelector('.gl-foot');
-    const footText = meaningPaused() ? 'The meaning check hit errors, so for a few minutes your words alone decide.' : 'Sorted on this computer. Nothing leaves your browser.';
-    if (foot && foot.textContent !== footText) foot.textContent = footText;
+    const footT = panel.querySelector('.gl-foot-t');
+    const footText = meaningPaused() ? 'Meaning check resting: your words alone decide for a few minutes' : 'Sorted on this computer';
+    if (footT && footT.textContent !== footText) footT.textContent = footText;
+
     // The list, rebuilt only when what it shows has changed
-    const k = state.pick + '|' + openGroup + '|' + mine.map(e => e.id + ':' + e.why + ':' + e.seen + ':' + (e.info.near ?? '') + ':' + !!e.node?.isConnected).join('|') + '|' + (mine.length ? '' : emptyText(all));
+    const mine = of(state.pick);
+    const k = state.pick + '|' + openGroup + '|' + openCard + '|' + mine.map(e => e.id + ':' + e.why + ':' + e.seen + ':' + (e.info.near ?? '') + ':' + !!e.node?.isConnected).join('|') + '|' + (mine.length ? '' : emptyText(all));
     if (k === listKey) return;
     listKey = k;
     const list = panel.querySelector('.gl-list');
@@ -1176,60 +1277,105 @@
     node.tabIndex = 0;
     node.setAttribute('role', 'button');
     node.onclick = fn;
-    node.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === node) { e.preventDefault(); fn(); } };
+    node.onkeydown = ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === node) { ev.preventDefault(); fn(); } };
     return node;
   }
-
-  // An opening or a gig, as a ticket: the verdict, the role and the pay above the perforation; who and one button below.
-  function ticket(e) {
-    const i = e.info, gig = i.kind === 'gigs', gone = !e.node?.isConnected;
-    const t = el('article', 'gl-ticket' + (e.seen ? ' is-seen' : '') + (gig ? ' is-gig' : '') + (gone ? ' is-gone' : ''));
-    const body = el('div', 'gl-tk-body');
-    const stamp = el('div', 'gl-tk-stamp gl-tk-' + (gig ? 'gig' : i.level));
-    stamp.textContent = gig ? ['Paid project', i.fresh].filter(Boolean).join(' · ')
-      : [VERDICT[i.level], i.seenTimes >= 3 ? 'seen ' + i.seenTimes + ' times' : '', i.image ? 'read from the poster' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ');
-    const row = el('div', 'gl-tk-row');
-    row.append(el('div', 'gl-tk-role', i.role || 'An opening'));
-    if (i.pay) row.append(el('div', 'gl-tk-pay', i.pay));
-    body.append(stamp, row);
-    if (i.where) body.append(el('div', 'gl-tk-where', i.where));
-    if (i.note) body.append(el('div', 'gl-tk-note gl-tk-' + i.level, i.note));
-    if (gig && i.reach) body.append(el('div', 'gl-tk-reach', i.reach));
-    const stub = el('div', 'gl-tk-stub');
-    stub.append(el('div', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
-    if (!e.seen) stub.firstChild.append(el('span', 'gl-new', 'New'));
-    if (i.href) {
-      const a = el('a', 'gl-tk-act', i.word);
-      a.href = i.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.onclick = ev => { ev.stopPropagation(); buddy()?.cheer(a); };
-      stub.append(a);
-    } else stub.append(btn('gl-tk-act is-quiet', 'Go to post', () => goTo(e, t)));
-    t.append(body, el('div', 'gl-tk-perf'), stub);
-    return pressable(t, () => goTo(e, t));
+  const unseenDot = () => { const d = el('span', 'gl-dot'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Not seen yet'); d.title = 'Not seen yet'; return d; };
+  function chip(box, ic, text, cls, tip) {
+    const c = el('span', 'gl-c' + (cls ? ' ' + cls : ''));
+    if (ic) c.append(icon(ic, 'gl-ic-s'));
+    c.append(text);
+    if (tip) c.title = tip;
+    box.append(c);
   }
 
-  // A post worth reading, as a headline: what it is about, its opening line, who and how long.
+  // An opening or a gig, as a ticket: a light for the verdict, the role, a few facts as icons, and one round button.
+  // Tap the ticket for the full sentences.
+  function ticket(e) {
+    const i = e.info, gig = i.kind === 'gigs', gone = !e.node?.isConnected, open = openCard === e.key;
+    const t = el('article', 'gl-ticket' + (e.seen ? ' is-seen' : '') + (gig ? ' is-gig' : '') + (gone ? ' is-gone' : '') + (open ? ' is-open' : ''));
+    if (!e.seen) t.append(unseenDot());
+    const row = el('div', 'gl-tk-row');
+    const main = btn('gl-tk-main', null, () => { openCard = open ? null : e.key; listKey = null; refresh(); });
+    main.setAttribute('aria-expanded', String(open));
+    const level = gig ? 'gig' : i.level;
+    const light = el('span', 'gl-light gl-light-' + level);
+    light.append(icon(gig ? 'gigs' : level === 'real' ? 'check' : level === 'check' ? 'excl' : 'cross'), quiet(gig ? 'Paid project: ' : VERDICT[i.level] + ': '));
+    light.title = gig ? 'Paid project' : VERDICT[i.level];
+    const text = el('span', 'gl-tk-text');
+    text.append(el('span', 'gl-tk-role', i.role || (gig ? 'A paid project' : 'An opening')));
+    const chips = el('span', 'gl-chips');
+    if (i.pay) chip(chips, null, i.pay, 'gl-c-pay');
+    if (gig) {
+      if (i.age) chip(chips, i.early ? 'sprout' : i.late ? 'hourglass' : 'clock', i.early ? 'early · ' + i.age : i.age, i.early ? 'gl-c-ok' : i.late ? 'gl-c-warn gl-c-late' : '',
+        i.early ? 'Posted ' + i.age + ' ago: early, reply first' : i.late ? 'Posted ' + i.age + ' ago: it may be taken' : 'Posted ' + i.age + ' ago');
+    } else {
+      if (i.place) chip(chips, 'pin', i.place, '', 'Where');
+      if (i.exp) chip(chips, 'bag', i.exp, '', 'Experience');
+    }
+    if (i.seenTimes >= 3) chip(chips, 'ghost', '×' + i.seenTimes, 'gl-c-warn', 'Posted again and again: can mean a ghost job');
+    if (i.warnShort) chip(chips, 'warn', i.warnShort, 'gl-c-warn', i.note);
+    if (i.image) chip(chips, 'image', 'poster', '', 'Read from the picture');
+    else if (PIC_NOTE[i.pic]) chip(chips, 'image', 'unread', 'gl-c-warn', cap(PIC_NOTE[i.pic]));
+    text.append(chips, el('span', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
+    main.append(light, text);
+    row.append(main);
+    if (i.href) {
+      const a = el('a', 'gl-act');
+      a.href = i.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.setAttribute('aria-label', i.word); a.title = i.word;
+      a.append(icon(/^mailto:/.test(i.href) ? 'mail' : 'arrow'));
+      a.onclick = ev => { ev.stopPropagation(); buddy()?.cheer(a); };
+      row.append(a);
+    } else {
+      const go = btn('gl-act is-quiet', null, () => goTo(e, t));
+      const label = gig && i.dm ? 'Go to the post to reply' : 'Go to the post';
+      go.setAttribute('aria-label', label); go.title = label;
+      go.append(icon(gig && i.dm ? 'dm' : 'down'));
+      row.append(go);
+    }
+    t.append(row);
+    if (open) {
+      const more = el('div', 'gl-tk-more');
+      more.append(el('div', 'gl-tk-detail', i.detail || ''), btn('gl-link', gone ? 'Scrolled away' : 'Show the post', () => goTo(e, t)));
+      t.append(more);
+    }
+    return t;
+  }
+
+  // A post worth reading, as a headline: what it is about, its opening line, who and how long. Tap to read it.
   function readRow(e, best) {
     const i = e.info;
-    const r = el('div', 'gl-read' + (e.seen ? ' is-seen' : '') + (e.node?.isConnected ? '' : ' is-gone'));
-    r.append(el('div', 'gl-read-about', (best ? 'Best match · ' : '') + (i.topics?.length ? i.topics.join(', ') : 'Specific and to the point')));
-    r.append(el('div', 'gl-read-line', i.headline || i.first || ''));
-    const mins = minutesOf(i.words);
-    r.append(el('div', 'gl-read-meta', [i.author || 'Someone', i.age, mins > 1 ? mins + ' min read' : '', i.image ? 'read from the image' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ')));
-    return pressable(r, () => goTo(e, r));
+    const r = btn('gl-read' + (e.seen ? ' is-seen' : '') + (e.node?.isConnected ? '' : ' is-gone'), null, () => goTo(e, r));
+    if (!e.seen) r.append(unseenDot());
+    const top = el('span', 'gl-read-top');
+    if (best) { top.append(icon('star', 'gl-ic-s gl-star'), quiet('Best match: ')); }
+    top.append(el('span', 'gl-pill', i.topics?.length ? i.topics.join(' · ') : 'to the point'));
+    const meta = el('span', 'gl-read-meta');
+    meta.append(el('span', 'gl-av', (i.author || '?').trim().charAt(0).toUpperCase()), i.author || 'Someone');
+    if (i.age) meta.append(' · ' + i.age);
+    meta.append(icon('clock', 'gl-ic-s gl-read-clock'), minutesOf(i.words) + ' min');
+    if (i.image) meta.append(icon('image', 'gl-ic-s gl-read-clock'));
+    r.append(top, el('span', 'gl-read-line', i.headline || i.first || ''), meta);
+    return r;
   }
 
-  // Noise, as a receipt: the time you got back, each reason with its count. Tap a line to check what is in it.
+  // Skipped, as a receipt: the time you got back, each reason with its icon and count. Tap a line to check it.
   function receipt(mine, back) {
     const groups = new Map();
     for (const e of mine) { const g = e.info.group || 'Other'; groups.set(g, (groups.get(g) || []).concat(e)); }
     const box = el('div', 'gl-receipt');
+    const head = el('div', 'gl-rc-head');
+    head.append(el('span', 'gl-rc-big', back + ' min'), el('span', 'gl-rc-sub', 'back from ' + mine.length + (mine.length === 1 ? ' post' : ' posts')));
+    box.append(head);
     const lines = [...groups].sort((a, b) => b[1].length - a[1].length);
     for (const [name, ps] of lines) {
       const open = openGroup === name;
       const line = btn('gl-rc-line' + (open ? ' is-open' : ''), null, () => { openGroup = open ? null : name; listKey = null; refresh(); });
       line.setAttribute('aria-expanded', String(open));
-      line.append(el('span', 'gl-rc-name', name), el('span', 'gl-rc-dots'), el('span', 'gl-rc-n', String(ps.length)));
+      const ic = el('span', 'gl-rc-ic' + (name === 'Bait and scams' ? ' is-bait' : ''));
+      ic.append(icon(GROUP_ICON[name] || 'off', 'gl-ic-s'));
+      line.append(ic, el('span', 'gl-rc-name', name), el('span', 'gl-rc-dots'), el('span', 'gl-rc-n', String(ps.length)));
       box.append(line);
       if (open) {
         const sub = el('div', 'gl-rc-posts');
