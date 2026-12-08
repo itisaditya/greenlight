@@ -12,7 +12,7 @@ A Chrome extension for job seekers. It reads your LinkedIn feed and sorts every 
 Each post gets one line that says why it's in its bucket, e.g. `Noise · other role: Data Engineer` or
 `Bait · asks you to comment instead of applying`. Tap a bucket to see only those posts. Counts update as the feed loads.
 
-**Version:** 0.11.1 · **Cost:** ₹0 · **Data sent anywhere:** none
+**Version:** 0.11.1 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
 
 ## Why
 LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
