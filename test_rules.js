@@ -102,3 +102,41 @@ for (const [want, t] of pictures) {
   console.log((r.cat === want ? 'ok  ' : 'FAIL') + ' picture ' + want + ' -> ' + r.cat + ' / ' + r.why);
 }
 console.log('pictures ' + pc + '/' + pictures.length);
+
+// Links that borrow a big company's name (a warning only), and links that may become a button
+const { lookalikes, safeHref, meaningInput } = window.__glAPI;
+const borrowed = [
+  ['https://infosys-careers.in/apply', 'infosys-careers.in'], ['mail hr@tcs-recruitment.co.in', 'tcs-recruitment.co.in'],
+  ['apply on g00gle-jobs.com', 'g00gle-jobs.com'], ['rnicrosoft-careers.net', 'rnicrosoft-careers.net'],
+  ['https://linkedin-jobs-hiring.in/x', 'linkedin-jobs-hiring.in'],
+  ['https://careers.infosys.com/job/1', ''], ['https://amazon.jobs/en/1', ''], ['deloitte.wd1.myworkdayjobs.com/x', ''],
+  ['boards.greenhouse.io/openai/1', ''], ['visit pineapple.com', ''], ['Node.js and Next.js', ''], ['at Amazon.Next week', ''],
+  ['careers at tcsion.com', ''], ['hcinsights.com', ''], ['flipkartcareers.com/sde', ''],
+];
+let lk = 0;
+for (const [t, want] of borrowed) {
+  const got = lookalikes(t).map(x => x.host).join(',');
+  lk += got === want;
+  console.log((got === want ? 'ok  ' : 'FAIL') + ' lookalike ' + JSON.stringify(t) + ' -> ' + (got || '-'));
+}
+console.log('lookalikes ' + lk + '/' + borrowed.length);
+const hrefs = [['', ''], ['javascript:alert(1)', ''], ['JaVaScRiPt:x', ''], ['data:text/html,hi', ''], ['file:///etc/passwd', ''],
+  ['https://u:p@a.com', ''], ['https://a.com/x', 'https://a.com/x'], ['mailto:x@y.com', 'mailto:x@y.com']];
+let hs = 0;
+for (const [h, want] of hrefs) { const got = safeHref(h); hs += got === want; console.log((got === want ? 'ok  ' : 'FAIL') + ' safeHref ' + h + ' -> ' + JSON.stringify(got)); }
+console.log('links ' + hs + '/' + hrefs.length);
+const lk2 = [
+  ['check', "We're hiring a Solutions Engineer at Infosys. Apply: https://infosys-careers.in/se-12 Bangalore, 4+ yrs."],
+  ['real', "We're hiring a Solutions Engineer. Apply: https://careers.infosys.com/se-12 Bangalore, 4+ yrs."],
+  ['fake', "Hiring SDE-2! Apply: https://amaz0n-careers.com/sde Comment 'interested' for visibility"],
+];
+let l2 = 0;
+for (const [want, t] of lk2) { const a = assess(t); l2 += a.level === want; console.log((a.level === want ? 'ok  ' : 'FAIL') + ' ' + want + ' -> ' + a.level + ' ' + a.flags.map(f => f.words).join(' | ')); }
+console.log('borrowed links in openings ' + l2 + '/' + lk2.length);
+
+// A long post: the meaning check sees the job buried in the middle, and reads exactly what its answer is kept under
+state.want = 'GTM, solutions engineer, n8n';
+const story = 'I grew up in a small town. '.repeat(60) + 'Anyway, we are hiring a GTM Engineer to run Clay and outbound. Pay 25 LPA, remote. ' + 'Thanks for reading. '.repeat(20);
+const mi = meaningInput(story);
+const longOk = mi.length <= 1300 && /GTM Engineer/.test(mi) && /25 LPA/.test(mi) && meaningInput('short post') === 'short post';
+console.log((longOk ? 'ok  ' : 'FAIL') + ' long post: ' + story.length + ' characters -> ' + mi.length + ', keeps the opening that was buried');
