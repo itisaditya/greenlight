@@ -1,15 +1,77 @@
-# 🚦 Greenlight v0.1
+# Greenlight for LinkedIn
 
-## Install (2 minutes)
-1. Open Chrome, go to chrome://extensions
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked**, choose the folder `ClaudeP/greenlight/extension`.
-4. Pin Greenlight (puzzle icon → pin).
+A Chrome extension for job seekers. It reads your LinkedIn feed and sorts every post into four buckets:
 
-## Try it
-- **Test feed:** in the Greenlight extension's **Details**, turn on *Allow access to file URLs*, then drag `test-feed.html` into Chrome. You should see 🔴 🟢 🟡 🟢.
-- **Real feed:** open LinkedIn, X or Reddit. Badges appear on posts. Hover a badge to see why.
-- **Side panel:** click the Greenlight icon. Hit Refresh for counts and reasons, greens first.
-- **Any article:** a single badge appears top-right.
+| Bucket | What lands there |
+|---|---|
+| **Apply** | Real openings that match your words, with a way to apply |
+| **Gigs** | Freelance and contract work (e.g. "looking for an n8n expert") |
+| **Worth reading** | Posts about your topics |
+| **Noise** | Everything else, with the reason: other role, someone looking for work, personal news, bait, selling, too short, filler, not your topics |
 
-After changing any code: chrome://extensions → Greenlight → reload ↻, then reload the page.
+Each post gets one line that says why it's in its bucket, e.g. `Noise · other role: Data Engineer` or
+`Bait · asks you to comment instead of applying`. Tap a bucket to see only those posts. Counts update as the feed loads.
+
+**Version:** 0.11.1 · **Cost:** ₹0 · **Data sent anywhere:** none
+
+## Why
+LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
+posts dressed up as hiring. Around 40 extensions each fix one slice of this (slop filters, job finders, scam checkers,
+bait blockers). Greenlight does the job seeker's version of all four in one quiet layer. See [RESEARCH.md](RESEARCH.md).
+
+## Install (unpacked, 2 minutes)
+1. Download or clone this repo.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and pick the `extension` folder.
+4. Open linkedin.com/feed. Greenlight asks what you're looking for (e.g. `GTM, solutions engineer, n8n, freelance`).
+   Leave it empty to sort everything. Change it any time with **Edit**.
+
+No LinkedIn account handy? Open `demo/index.html` in any browser for a sample feed.
+
+## How it decides
+Plain rules in JavaScript. No AI model, no API key, no server.
+1. **Ads** are left exactly as LinkedIn shows them: not labelled, not counted, never folded.
+2. **Opening or gig?** Signs for and against are added up. Advice about hiring, hiring news and listicles count against.
+   Bait and scam signs win: fees, paid referrals, Telegram/WhatsApp funnels, "comment to get the link", follow-first.
+3. **Is it yours?** An opening counts when its *title* matches your words or their family
+   (GTM, presales, automation and AI agents, docs), not when its description mentions a tool you know.
+4. **Everything else** goes to Worth reading if it's about your topics, or to Noise with its reason.
+
+Writing quality (filler, slop patterns, specifics) is judged in `extension/engine.js`.
+Everything else is in `extension/linkedin.js`; every LinkedIn selector sits in `SEL` at the top, so a markup change is a one-place fix.
+
+## Hard rules
+- **Read-only.** Never likes, follows, comments, messages, opens links, scrolls or submits.
+- **Never hides posts with `display:none`.** Folded posts keep a slim row, otherwise LinkedIn stops loading more.
+- **Never says "this is AI-written".** It reports patterns and information quality.
+- **Nothing leaves the browser.** Settings live in Chrome's local extension storage.
+
+## Testing
+- `node test_rules.js` runs 35 rule tests on made-up posts.
+- v0.11 was checked read-only against 117 hand-labelled real posts (kept out of the repo). On 56 posts the rules
+  hadn't seen: v0.10 sorted 73% correctly, v0.11 77%. Job verdicts on posts that weren't openings: 10 → 0.
+- v0.11.1, live on 30 new feed posts labelled blind: 21 of 22 organic posts in the right bucket, 8 of 8 ads untouched.
+  The feed kept loading with a bucket picked (90 → 95 → 100 posts, no scrolling by the extension).
+
+## Limits
+- Reads words, not intent. A careful scammer can pass; an honest recruiter who writes "DM me" gets a caution.
+- Doesn't check the poster's profile or company page, and can't see where `lnkd.in` short links go.
+- Tested on one person's feed. Numbers are small-sample, not a benchmark.
+- **LinkedIn's User Agreement prohibits extensions that change how the site looks.** Accounts using them risk
+  restriction. Use at your own risk.
+
+## Project layout
+```
+extension/        the extension (manifest, engine.js, linkedin.js, linkedin.css, icons)
+demo/index.html   sample feed, self-contained
+test_rules.js     rule tests
+RESEARCH.md       competitor scan, the harm, the gap
+IDEAS.md          parked ideas (Reels, Shorts, "reset my algorithm")
+```
+`firefox/` and `build-firefox.sh` are left over from the multi-site v0.5 build and aren't maintained.
+
+## History
+Every version is a git tag, v0.5 → v0.11.1. Read the commit messages for what changed and why.
+v0.5 tried to judge every site; v0.7 cut to LinkedIn only; v0.10 replaced labels with four buckets.
+
+Built with Claude Code by Aditya Mishra.
