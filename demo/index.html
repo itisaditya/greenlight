@@ -1,121 +1,165 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Greenlight for LinkedIn: how it works</title>
 <style>
-/* Greenlight for LinkedIn, v0.16. A panel in the right column with four tabs, and one line on every post saying why. */
+/* Greenlight for LinkedIn, v0.17. A panel in the right column with four tabs, and one line on every post saying why. */
 .gl-panel, .gl-top { font-family: inherit; -webkit-font-smoothing: antialiased; }
 
 /* ---------- The panel ---------- */
 .gl-panel {
   position: sticky; top: 12px; z-index: 5; box-sizing: border-box;
   display: flex; flex-direction: column; margin: 0 0 8px; overflow: hidden;
-  background: #fff; border-radius: 10px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 6px 18px -12px rgba(0,0,0,.25);
+  background: #fff; border-radius: 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 8px 22px -14px rgba(0,0,0,.3);
   font-size: 14px; color: rgba(0,0,0,.9);
 }
 /* No right column (a narrow window): the panel sits above the feed and scrolls away with it, so it never covers a post or an ad */
 .gl-panel.gl-inline { position: relative; top: 0; margin: 0 0 10px; }
 .gl-panel.gl-inline .gl-list { max-height: 46vh; }
 .gl-unpinned { position: static !important; }
-.gl-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 14px 0; }
-.gl-brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; letter-spacing: -.01em; }
-.gl-mark { width: 16px; height: 16px; border-radius: 5px; background: #10241a; position: relative; flex: none; }
+.gl-panel button { font: inherit; }
+.gl-ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.gl-ic-s { width: 14px; height: 14px; }
+.gl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gl-panel [hidden] { display: none !important; }
+
+/* Header: the green light (the buddy), the name, your words */
+.gl-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 6px 2px 14px; }
+.gl-brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 15px; letter-spacing: -.01em; }
+.gl-mark { width: 18px; height: 18px; border-radius: 6px; background: #10241a; position: relative; flex: none; }
 .gl-mark::after {
-  content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #34c472;
-  box-shadow: 0 0 6px 1px rgba(52,196,114,.55);
+  content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #34c472;
+  box-shadow: 0 0 6px 1px rgba(52,196,114,.6);
 }
-.gl-for { color: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-.gl-change {
-  all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: rgba(0,0,0,.6);
-  padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+.gl-sp { flex: 1; }
+.gl-tune { all: unset; cursor: pointer; width: 44px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: #4a4a4a; }
+.gl-tune:hover, .gl-tune[aria-expanded="true"] { background: rgba(0,0,0,.05); color: rgba(0,0,0,.9); }
+.gl-tune:focus-visible { outline: 2px solid #1f7a4d; outline-offset: -2px; }
+.gl-words { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 2px 14px 8px; }
+.gl-chip { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #f2f0eb; color: #3a3a3a; }
+.gl-change { all: unset; cursor: pointer; font-size: 12px; font-weight: 700; color: #1f7a4d; padding: 3px 6px; border-radius: 6px; }
+.gl-change:hover { background: rgba(31,122,77,.08); }
+
+/* Three tabs: an icon, a count, one word. Like a segmented control. */
+.gl-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin: 2px 10px 0; padding: 3px; background: #f2f0eb; border-radius: 13px; }
+.gl-tab {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 7px 0 6px; border-radius: 10px; color: #6b6b6b; transition: background .15s, box-shadow .15s, color .15s;
 }
-.gl-change:hover { background: rgba(0,0,0,.06); color: rgba(0,0,0,.9); }
+.gl-tab:hover { color: rgba(0,0,0,.8); }
+.gl-tab.is-on { background: #fff; color: var(--gl-c); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.06); }
+.gl-tab:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 1px; }
+.gl-n { font-size: 18px; line-height: 1.15; font-weight: 700; color: rgba(0,0,0,.9); font-variant-numeric: tabular-nums; }
+.gl-tab-w { font-size: 11px; font-weight: 600; color: #5e5e5e; }
+.gl-tab.gl-zero:not(.is-on) .gl-n { color: #8a8a8a; }
+.gl-bump { animation: gl-bump .35s ease-out; }
+@keyframes gl-bump { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
 
-/* The answer: one big number and what it means */
-.gl-hero { padding: 14px 18px 2px; }
-.gl-hero-n { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; display: inline-block; }
-.gl-hero-w { font-size: 18px; line-height: 1.28; font-weight: 600; letter-spacing: -.012em; margin-top: 6px; color: rgba(0,0,0,.9); }
-.gl-hero-sub { font-size: 13px; color: #5e5e5e; margin-top: 3px; }
-.gl-hero-sub:empty { display: none; }
+/* The ring: what you've seen, of what's worth your time. Full: caught up (with what has loaded). */
+.gl-done { display: none; align-items: center; gap: 7px; margin: 6px 12px 2px; min-height: 26px; font-size: 13px; }
+.gl-done.is-on, .gl-done.is-busy, .gl-done.is-ring { display: flex; }
+.gl-ring { width: 22px; height: 22px; transform: rotate(-90deg); flex: none; }
+.gl-done-w { font-weight: 600; }
+.gl-done-of { color: #5e5e5e; }
+.gl-done-tick { width: 22px; height: 22px; border-radius: 50%; background: #1f7a4d; color: #fff; display: grid; place-items: center; flex: none; }
+.gl-done-tick .gl-ic { width: 14px; height: 14px; stroke-width: 2.6; }
+.gl-done.is-on .gl-done-w { color: #17603c; }
+.gl-done.is-busy { color: #5e5e5e; }
+.gl-done.is-busy .gl-done-w { font-weight: 500; }
+.gl-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #e7e4dd; border-top-color: #1f7a4d; animation: gl-spin .8s linear infinite; flex: none; }
+@keyframes gl-spin { to { transform: rotate(360deg); } }
 
-/* Four phrases in place of tabs */
-.gl-phrases { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 18px 12px; border-bottom: 1px solid rgba(0,0,0,.07); }
-.gl-ph {
-  all: unset; cursor: pointer; padding: 5px 0 3px; font-size: 13.5px; font-weight: 500; color: #5e5e5e;
-  border-bottom: 2px solid transparent; font-variant-numeric: tabular-nums; transition: color .15s, border-color .15s;
-}
-.gl-ph:hover { color: rgba(0,0,0,.9); }
-.gl-ph.is-on { color: rgba(0,0,0,.92); font-weight: 700; border-bottom-color: var(--gl-c); }
-.gl-ph.gl-zero:not(.is-on) { color: #8a8a8a; }
-.gl-ph:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; border-radius: 3px; }
-.gl-ph.gl-bump { animation: gl-bump .35s ease-out; }
-@keyframes gl-bump { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
-
-/* The finish line */
-.gl-done { display: none; margin: 10px 12px 0; padding: 10px 12px; border-radius: 10px; background: #eaf6ef; color: #17603c; font-size: 13px; line-height: 1.4; font-weight: 600; }
-.gl-done.is-on { display: block; }
-.gl-done.is-busy { display: block; background: none; color: #767676; font-weight: 500; padding: 6px 6px 0; }
-.gl-done-more { display: block; font-weight: 500; color: #3f7a5a; margin-top: 2px; }
-/* A post LinkedIn has unloaded from the page: its card stays, dimmed */
-.gl-ticket.is-gone, .gl-read.is-gone { opacity: .6; }
-
-.gl-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 0 2px; }
+.gl-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 4px; }
 .gl-empty { padding: 14px 18px; font-size: 13px; line-height: 1.4; color: #5e5e5e; }
-.gl-foot { padding: 8px 18px 12px; font-size: 11.5px; color: #767676; border-top: 1px solid rgba(0,0,0,.05); }
+
+/* Skipped: one line at the bottom. Tap for the receipt. */
+.gl-skip {
+  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px;
+  margin: 4px 10px 6px; padding: 0 12px; min-height: 44px; border-radius: 12px; background: #f2f0eb; color: #3a3a3a;
+}
+.gl-skip .gl-n { font-size: 14px; }
+.gl-skip-w { flex: 1; font-size: 13px; color: #5e5e5e; }
+.gl-chev { width: 14px; height: 14px; transition: transform .2s; }
+.gl-skip.is-on { background: #e9e6df; }
+.gl-skip.is-on .gl-chev { transform: rotate(90deg); }
+.gl-skip:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 1px; }
+.gl-foot { display: flex; align-items: center; gap: 6px; padding: 6px 14px 10px; font-size: 11.5px; color: #6b6b6b; }
+
+/* Unread: a small blue dot, as in Mail */
+.gl-dot { position: absolute; left: 5px; top: 22px; width: 6px; height: 6px; border-radius: 50%; background: #2b59c3; }
 
 /* Tickets: openings and gigs */
-.gl-ticket { margin: 0 12px 10px; border-radius: 14px; background: #fbfaf7; box-shadow: inset 0 0 0 1px rgba(0,0,0,.07); cursor: pointer; outline: none; transition: box-shadow .15s, background .15s; }
+.gl-ticket { position: relative; margin: 0 10px 8px; border-radius: 14px; background: #fbfaf7; box-shadow: inset 0 0 0 1px rgba(0,0,0,.07); transition: background .15s, box-shadow .15s; }
 .gl-ticket:hover { background: #f7f5f0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
-.gl-ticket:focus-visible { box-shadow: inset 0 0 0 2px #1f7a4d; }
-.gl-tk-body { padding: 12px 14px 10px; }
-.gl-tk-stamp { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.gl-tk-stamp::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-.gl-tk-real { color: #1f7a4d; } .gl-tk-check { color: #7a5200; } .gl-tk-fake, .gl-tk-scam { color: #b42318; } .gl-tk-gig { color: #2b59c3; }
-.gl-tk-row { display: flex; align-items: baseline; gap: 10px; margin-top: 5px; }
-.gl-tk-role { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.015em; line-height: 1.22; }
-.gl-tk-pay { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gl-tk-where { font-size: 12.5px; line-height: 1.4; color: #5e5e5e; margin-top: 3px; }
-.gl-tk-note { font-size: 12px; line-height: 1.4; margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: #fbf3e4; }
-.gl-tk-note.gl-tk-fake, .gl-tk-note.gl-tk-scam { background: #fdecea; }
-.gl-tk-note.gl-tk-real { background: #f1efea; color: #4a4a4a; }
-.gl-tk-reach { font-size: 12px; color: #2b59c3; font-weight: 600; margin-top: 6px; }
-.gl-tk-perf { border-top: 1.5px dashed rgba(0,0,0,.14); margin: 0 12px; }
-.gl-tk-stub { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; }
-.gl-tk-who { flex: 1; min-width: 0; font-size: 12px; color: #5e5e5e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gl-new { margin-left: 8px; font-size: 10.5px; font-weight: 700; color: #1f7a4d; letter-spacing: .04em; text-transform: uppercase; }
-.gl-tk-act {
-  all: unset; box-sizing: border-box; cursor: pointer; flex: none; font-size: 12.5px; font-weight: 700; text-decoration: none !important;
-  color: #fff !important; background: #1f7a4d; border-radius: 999px; padding: 7px 14px; white-space: nowrap;
+.gl-tk-row { display: flex; align-items: flex-start; gap: 6px; padding: 12px 8px 10px 14px; }
+.gl-tk-main { all: unset; cursor: pointer; flex: 1; min-width: 0; display: flex; gap: 10px; align-items: flex-start; border-radius: 8px; }
+.gl-tk-main:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 3px; }
+.gl-light { width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; }
+.gl-light .gl-ic { width: 14px; height: 14px; stroke-width: 2.6; }
+.gl-light-real { background: #1f7a4d; } .gl-light-check { background: #b26a00; } .gl-light-fake, .gl-light-scam { background: #b42318; }
+.gl-light-gig { background: #2b59c3; } .gl-light-gig .gl-ic { stroke-width: 2.2; }
+.gl-tk-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.gl-tk-role { font-size: 15px; font-weight: 650; letter-spacing: -.01em; line-height: 1.25; }
+.gl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font-size: 12px; color: #3f3f3f; }
+.gl-c { display: inline-flex; align-items: center; gap: 3px; }
+.gl-c-pay { font-weight: 700; color: rgba(0,0,0,.88); }
+.gl-c-warn { color: #8a5300; font-weight: 600; }
+.gl-c-ok { color: #17603c; font-weight: 600; }
+.gl-tk-who { font-size: 12px; color: #6b6b6b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-act {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff !important; background: #1f7a4d; text-decoration: none !important;
 }
-.gl-tk-act:hover { background: #17603c; }
-.is-gig .gl-tk-act { background: #2b59c3; } .is-gig .gl-tk-act:hover { background: #22479c; }
-.gl-tk-act.is-quiet { color: rgba(0,0,0,.85) !important; background: #f1efea; }
-.gl-tk-act.is-quiet:hover { background: #e7e4dd; }
-.gl-ticket.is-seen .gl-tk-role { color: rgba(0,0,0,.7); }
+.gl-act .gl-ic { stroke-width: 2.1; }
+.gl-act:hover { background: #17603c; }
+.is-gig .gl-act { background: #2b59c3; } .is-gig .gl-act:hover { background: #22479c; }
+.gl-act.is-quiet { color: rgba(0,0,0,.75) !important; background: #f1efea; }
+.gl-act.is-quiet:hover { background: #e7e4dd; }
+.gl-act:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
+.gl-tk-more { margin: 0 12px; padding: 10px 2px 12px 34px; border-top: 1.5px dashed rgba(0,0,0,.13); font-size: 12.5px; line-height: 1.45; color: #3a3a3a; }
+.gl-link { all: unset; cursor: pointer; margin-top: 6px; font-weight: 700; color: #1f7a4d; }
+.gl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.gl-ticket.is-seen .gl-tk-role { color: rgba(0,0,0,.72); }
 
 /* Worth reading: headlines */
-.gl-read { padding: 10px 18px 11px; border-bottom: 1px solid rgba(0,0,0,.05); cursor: pointer; outline: none; }
+.gl-read {
+  all: unset; box-sizing: border-box; cursor: pointer; position: relative; width: 100%;
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 11px 18px; border-bottom: 1px solid rgba(0,0,0,.06);
+}
+.gl-read .gl-dot { left: 7px; top: 16px; }
 .gl-read:hover { background: #f7f6f3; }
 .gl-read:focus-visible { box-shadow: inset 0 0 0 2px #1f7a4d; }
-.gl-read-about { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a5300; }
-.gl-read-line { font-size: 14px; line-height: 1.38; font-weight: 600; margin-top: 3px; letter-spacing: -.004em; color: rgba(0,0,0,.9); }
-.gl-read-meta { font-size: 12px; color: #5e5e5e; margin-top: 4px; }
+.gl-read-top { display: flex; align-items: center; gap: 5px; }
+.gl-star { color: #8a5300; }
+.gl-pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 6px; background: #f6ecdb; color: #7a4a00; }
+.gl-read-line { font-size: 14px; line-height: 1.36; font-weight: 600; color: rgba(0,0,0,.9); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.gl-read-meta { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #6b6b6b; }
+.gl-av { width: 18px; height: 18px; border-radius: 50%; background: #e7e1d6; color: #5a4a35; font-size: 10px; font-weight: 700; display: grid; place-items: center; margin-right: 2px; }
+.gl-read-clock { margin-left: 6px; }
 .gl-read.is-seen .gl-read-line { color: rgba(0,0,0,.6); font-weight: 500; }
+.gl-ticket.is-gone, .gl-read.is-gone { opacity: .6; }
 
 /* Skipped: a receipt */
-.gl-receipt { padding: 4px 18px 10px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; color: #3a3a3a; }
-.gl-rc-line { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: baseline; gap: 6px; padding: 6px 0; }
-.gl-rc-line:hover .gl-rc-name { color: rgba(0,0,0,.95); text-decoration: underline; text-underline-offset: 3px; }
+.gl-receipt { padding: 2px 16px 10px; font-size: 13px; color: #3a3a3a; }
+.gl-rc-head { display: flex; align-items: baseline; gap: 6px; padding: 4px 0 8px; }
+.gl-rc-big { font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: rgba(0,0,0,.9); }
+.gl-rc-sub { color: #5e5e5e; }
+.gl-rc-line { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 9px; padding: 6px 0; }
+.gl-rc-ic { width: 28px; height: 28px; border-radius: 8px; background: #f2f0eb; display: grid; place-items: center; flex: none; color: #5e5e5e; }
+.gl-rc-ic.is-bait { color: #b42318; }
+.gl-rc-name { font-weight: 500; color: #2f2f2f; }
+.gl-rc-line:hover .gl-rc-name { text-decoration: underline; text-underline-offset: 3px; }
 .gl-rc-line:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
-.gl-rc-dots { flex: 1; border-bottom: 1.5px dotted rgba(0,0,0,.25); transform: translateY(-3px); min-width: 12px; }
+.gl-rc-dots { flex: 1; border-bottom: 1.5px dotted rgba(0,0,0,.22); transform: translateY(-3px); min-width: 10px; }
 .gl-rc-n { font-weight: 700; font-variant-numeric: tabular-nums; }
 .gl-rc-line.is-open .gl-rc-name { font-weight: 700; }
-.gl-rc-posts { margin: 2px 0 8px; border-left: 2px solid #e4e1da; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-.gl-rc-post { padding: 7px 0 7px 10px; cursor: pointer; outline: none; }
+.gl-rc-posts { margin: 0 0 6px 37px; border-left: 2px solid #e4e1da; }
+.gl-rc-post { padding: 6px 0 6px 10px; cursor: pointer; outline: none; }
 .gl-rc-post:hover { background: #f7f6f3; }
+.gl-rc-post:focus-visible { box-shadow: inset 0 0 0 2px #1f7a4d; }
 .gl-rc-who { font-size: 12px; font-weight: 700; color: rgba(0,0,0,.85); }
 .gl-rc-line2 { font-size: 12.5px; line-height: 1.35; color: rgba(0,0,0,.7); margin-top: 1px; }
-.gl-rc-why { font-size: 11.5px; color: #767676; margin-top: 2px; }
+.gl-rc-why { font-size: 11.5px; color: #6b6b6b; margin-top: 2px; }
 .gl-rc-cut { border-top: 1.5px dashed rgba(0,0,0,.2); margin: 8px 0 6px; }
-.gl-rc-total { display: flex; justify-content: space-between; font-weight: 700; }
+.gl-rc-total { display: flex; justify-content: space-between; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* A post you jumped to lights up for a moment */
 .gl-flash { outline: 3px solid transparent; outline-offset: 2px; animation: gl-flash 1.8s ease-out; }
@@ -165,7 +209,7 @@
 .gl-l-bait .gl-l-name, .gl-l-bait .gl-l-why { color: #b42318; }
 
 /* ---------- The buddy (an experiment; off unless you tap the green light) ---------- */
-button.gl-mark { all: unset; cursor: pointer; width: 16px; height: 16px; border-radius: 5px; background: #10241a; position: relative; flex: none; }
+button.gl-mark { all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 6px; background: #10241a; position: relative; flex: none; }
 button.gl-mark:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
 button.gl-mark.is-awake::after { animation: gl-awake 2.6s ease-in-out infinite; }
 @keyframes gl-awake { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
@@ -708,7 +752,7 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
   globalThis.GreenlightBuddy = { hatch, refuse, peek, fly, cheer, wake, sleep, calm };
 })();
 </script>
-<script>// Greenlight for LinkedIn, v0.16.
+<script>// Greenlight for LinkedIn, v0.17.
 // Sorts your feed into Apply, Gigs, Worth reading and Noise, and gives every post one line that says why.
 // A panel in the right column lists each bucket as cards; tap a card to jump to its post.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -1499,6 +1543,11 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     const proof = /\b(portfolio|work samples|samples|past work|case stud(y|ies))\b/i.test(t) ? 'with your portfolio' : '';
     return { ask: cap(clip(ask, 96)), terms: (money || span || (/\bpaid\b/i.test(t) ? 'Paid' : '')).trim().replace(/[.,]+$/, ''), reach: [reach, proof].filter(Boolean).join(' ') };
   }
+  // A warning in two words, for the card. The full sentence shows when you open it.
+  const SHORT_WARN = [[/personal email/, 'personal email'], [/ is not /, 'lookalike link'], [/DM for details/, 'DM only'],
+    [/Google Form/, 'Google Form'], [/WhatsApp/, 'WhatsApp'], [/comment instead/, 'comment bait'], [/follow before/, 'follow first'],
+    [/weeks old/, 'old post'], [/in the comments/, 'link in comments'], [/careers page/, 'careers page']];
+  const shortWarn = w => (SHORT_WARN.find(([re]) => re.test(w)) || [null, 'check'])[1];
   // How fresh a gig is matters: the first good replies usually win it.
   function freshness(age) {
     if (!age) return '';
@@ -1649,6 +1698,14 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
       if (age && age.days >= 14) warn.push(Math.round(age.days / 7) + ' weeks old, may be filled');
       card.note = warn.length ? cap(warn.slice(0, 2).join('; ')) : '';
       card.seenTimes = mem ? mem.days.length : 1;
+      // For the icon ticket: short facts on the card, the full sentences only when you open it
+      card.place = d.place || '';
+      card.exp = d.exp || '';
+      const risks = warn.filter(w => w !== a.routeNote);   // how to apply is not a warning
+      card.warnShort = risks.length ? shortWarn(risks[0]) : '';
+      card.detail = [VERDICT[a.level] + '.', ...warn.map(w => cap(w) + '.'),
+        mem && mem.days.length >= 2 ? 'Seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + (mem.days.length >= 3 ? ': a repeat post can mean a ghost job.' : '.') : '',
+        seen ? 'Read from the picture.' : PIC_NOTE[pic] ? cap(PIC_NOTE[pic]) + '.' : ''].filter(Boolean).join(' ');
       if (a.gig) {
         const g = gigFacts(text);
         card.role = d.role || 'A paid project';
@@ -1656,6 +1713,11 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
         card.where = g.ask;
         card.reach = g.reach;
         card.fresh = freshness(age);
+        card.age = age?.label || '';
+        card.early = !!age && age.days <= 1;
+        card.late = !!age && age.days > 4;
+        card.dm = /\bDM\b/.test(g.reach);
+        card.detail = [g.ask ? g.ask + '.' : '', g.reach ? g.reach + '.' : '', card.late ? 'Posted ' + age.label + ' ago: it may be taken.' : ''].filter(Boolean).join(' ');
         if (card.href) card.word = /^mailto:/.test(card.href) ? 'Email' : 'Open link';
       }
     } else {
@@ -1755,34 +1817,101 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     return true;
   }
 
-  // The panel answers one question: is anything here worth my time? One big answer, four phrases to switch between.
-  const VIEWS = {
-    apply: { color: '#1f7a4d', phrase: n => n + ' to apply', hero: n => n === 1 ? 'opening worth applying to' : 'openings worth applying to' },
-    gigs: { color: '#2b59c3', phrase: n => n + (n === 1 ? ' gig' : ' gigs'), hero: n => n === 1 ? 'paid project in your field' : 'paid projects in your field' },
-    read: { color: '#9a5b00', phrase: n => n + ' worth reading', hero: n => n === 1 ? 'post worth your time' : 'posts worth your time' },
-    noise: { color: '#3a3a3a', phrase: n => n + ' skipped', hero: () => '' },
+  // ---------- Icons: drawn here in one stroke style, no emoji, no icon font ----------
+  const ICONS = {
+    apply: 'M21 3 3 10.5l7 2.5 2.5 7L21 3ZM10 13l4.5-4.5',
+    gigs: 'M13 2 4.5 13.5H12L11 22l8.5-11.5H12L13 2Z',
+    read: 'M3 5.5c2.5-1 5.5-1 9 1 3.5-2 6.5-2 9-1V19c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1V5.5ZM12 6.5V20',
+    noise: 'M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21V3ZM9 8h6M9 12h6',
+    check: 'm7 12.5 3.2 3.2L17 9', excl: 'M12 6.5v7M12 17.5v.1', cross: 'M8.5 8.5l7 7M15.5 8.5l-7 7',
+    pin: 'M12 21s-6-5.3-6-10.5a6 6 0 0 1 12 0C18 15.7 12 21 12 21ZM9.8 10.5a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0',
+    bag: 'M5.5 7h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17',
+    clock: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M12 7.5V12l3 2',
+    sprout: 'M12 20v-7M12 13c0-3.5-2.5-6-6.5-6 0 3.5 2.5 6 6.5 6ZM12 11c0-3 2-5.5 6-5.5 0 3-2 5.5-6 5.5Z',
+    hourglass: 'M7 3h10M7 21h10M8 3v2.5a4 4 0 0 0 1.5 3.1L12 10.5l2.5-1.9A4 4 0 0 0 16 5.5V3M8 21v-2.5a4 4 0 0 1 1.5-3.1l2.5-1.9 2.5 1.9a4 4 0 0 1 1.5 3.1V21',
+    ghost: 'M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 20ZM10 10.5v.1M14 10.5v.1',
+    warn: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M12 8v4.5M12 15.8v.1',
+    star: 'm12 4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4-3.9-3.8 5.4-.8L12 4Z',
+    image: 'M5.5 4.5h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2ZM7.4 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M4 18l5-5 4 4 3-3 4 4',
+    arrow: 'M7 17 17 7M9 7h8v8', mail: 'M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM4 7l8 6 8-6',
+    dm: 'M5 18.5V6.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9l-4 3Z', down: 'M12 5v14M6 13l6 6 6-6',
+    tune: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+    lock: 'M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM8 11V8a4 4 0 0 1 8 0v3',
+    chevron: 'm9 6 6 6-6 6',
+    hook: 'M16 3v10.5a5 5 0 0 1-10 0V11M6 11 3.8 13.5M14 3h4', wind: 'M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7',
+    hash: 'M9 4 7 20M17 4l-2 16M4.5 9h15M3.5 15h15', off: 'M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0M6 6l12 12',
+    tag: 'M3.5 12.5v-8a1 1 0 0 1 1-1h8l8 8-9 9-8-8ZM7.1 8.5a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0',
+    search: 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5 5',
+    confetti: 'M4 20 8.5 8l7.5 7.5L4 20ZM13 4.5c.5 1.5 0 3-1.5 3.5M19.5 11c-1.5-.5-3 0-3.5 1.5M17 4l.5 1.5M20 7.5l-1.5.5',
   };
+  const SVG = 'http://www.w3.org/2000/svg';
+  function icon(name, cls) {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('class', 'gl-ic' + (cls ? ' ' + cls : ''));
+    const p = document.createElementNS(SVG, 'path');
+    p.setAttribute('d', ICONS[name]);
+    s.append(p);
+    return s;
+  }
+  // Words a screen reader says, that the eye gets from an icon instead
+  const quiet = text => el('span', 'gl-sr', text);
+
+  // The panel: three icon tabs with counts, a ring for what you've seen, the list, and one line for what was skipped.
+  const VIEWS = {
+    apply: { color: '#1f7a4d', label: 'Apply' },
+    gigs: { color: '#2b59c3', label: 'Gigs' },
+    read: { color: '#8a5300', label: 'Read' },
+    noise: { color: '#3a3a3a', label: 'Skipped' },
+  };
+  const GROUP_ICON = { 'Bait and scams': 'hook', 'Your topics, but not your work': 'hash', 'Openings, not yours': 'bag',
+    'People looking for work': 'search', 'Personal news': 'confetti', 'Selling something': 'tag', 'Filler': 'wind', 'Not your topics': 'off', 'Other': 'off' };
   let openGroup = null;   // which line of the receipt is unfolded
+  let openCard = null;    // which ticket shows its full sentences
+  let showWords = false;  // the row of your words under the header
   function drawTabs() {
     const head = el('div', 'gl-head');
-    head.append(brand(), el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'),
-      btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
-    const hero = el('div', 'gl-hero');
-    hero.append(el('div', 'gl-hero-n'), el('div', 'gl-hero-w'), el('div', 'gl-hero-sub'));
-    const phrases = el('div', 'gl-phrases');
-    for (const [key] of CATS) {
-      const ph = btn('gl-ph' + (state.pick === key ? ' is-on' : ''), '', () => {
-        state.pick = key; openGroup = null; save(); drawPanel();
-        panel.querySelector('.gl-list').scrollTop = 0;
-        const b = buddy(), n = panel.querySelector('.gl-hero-n');
-        if (b && n) key === 'noise' ? b.refuse(n, 'no') : n.textContent === '0' ? b.refuse(n, 'empty') : b.hatch(n);
-      });
-      ph.dataset.cat = key;
-      ph.style.setProperty('--gl-c', VIEWS[key].color);
-      phrases.append(ph);
+    const words = el('div', 'gl-words');
+    words.hidden = !showWords;
+    (state.want ? wantWords() : ['everything']).forEach(w => words.append(el('span', 'gl-chip', w)));
+    words.append(btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
+    const tune = btn('gl-tune', null, () => {
+      showWords = !showWords;
+      words.hidden = !showWords;
+      tune.setAttribute('aria-expanded', String(showWords));
+    });
+    tune.append(icon('tune'));
+    tune.setAttribute('aria-label', 'Your words');
+    tune.setAttribute('aria-expanded', String(showWords));
+    tune.title = 'Your words';
+    head.append(brand(), el('span', 'gl-sp'), tune);
+
+    const tabs = el('div', 'gl-tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const key of ['apply', 'gigs', 'read']) {
+      const t = btn('gl-ph gl-tab' + (state.pick === key ? ' is-on' : ''), null, () => pick(key));
+      t.dataset.cat = key;
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(state.pick === key));
+      t.style.setProperty('--gl-c', VIEWS[key].color);
+      t.append(icon(key), el('span', 'gl-n', '0'), el('span', 'gl-tab-w', VIEWS[key].label));
+      tabs.append(t);
     }
-    const finishLine = el('div', 'gl-done');
-    panel.append(head, hero, phrases, finishLine, el('div', 'gl-list'), el('div', 'gl-foot', 'Sorted on this computer. Nothing leaves your browser.'));
+    // What was skipped is one line, not a tab: tap it to read the receipt, tap again to go back.
+    const skip = btn('gl-ph gl-skip' + (state.pick === 'noise' ? ' is-on' : ''), null, () => pick(state.pick === 'noise' ? 'apply' : 'noise'));
+    skip.dataset.cat = 'noise';
+    skip.setAttribute('aria-expanded', String(state.pick === 'noise'));
+    skip.append(icon('noise'), el('span', 'gl-n', '0'), el('span', 'gl-skip-w', 'skipped'), icon('chevron', 'gl-chev'));
+    const foot = el('div', 'gl-foot');
+    foot.append(icon('lock', 'gl-ic-s'), el('span', 'gl-foot-t', 'Sorted on this computer'));
+    panel.append(head, words, tabs, el('div', 'gl-done'), el('div', 'gl-list'), skip, foot);
+  }
+  function pick(key) {
+    state.pick = key; openGroup = null; openCard = null; save(); drawPanel();
+    panel.querySelector('.gl-list').scrollTop = 0;
+    const b = buddy(), n = panel.querySelector('.gl-ph[data-cat="' + key + '"] .gl-n');
+    if (b && n) key === 'noise' ? b.refuse(n, 'no') : n.textContent === '0' ? b.refuse(n, 'empty') : b.hatch(n);
   }
 
   // What an empty view says, told apart: still loading, no posts found at all, only ads so far, or nothing yours yet.
@@ -1793,7 +1922,25 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
         : 'Can’t find any posts on this page. If your feed is showing, LinkedIn may have changed its layout.';
       return 'Only ads and LinkedIn’s own boxes so far. Scroll and it keeps sorting.';
     }
-    return state.pick === 'noise' ? 'Nothing skipped in what has loaded so far.' : 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.';
+    return state.pick === 'noise' ? 'Nothing skipped yet.' : 'Nothing here yet. Scroll the feed and it keeps counting.';
+  }
+
+  // A ring that fills as you see the posts worth your time
+  function ring(done, total) {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 22 22');
+    s.setAttribute('class', 'gl-ring');
+    s.setAttribute('aria-hidden', 'true');
+    const c = (stroke, dash) => {
+      const e = document.createElementNS(SVG, 'circle');
+      e.setAttribute('cx', '11'); e.setAttribute('cy', '11'); e.setAttribute('r', '9');
+      e.setAttribute('fill', 'none'); e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', '3');
+      if (dash) { e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-dasharray', dash); }
+      return e;
+    };
+    const len = 2 * Math.PI * 9, part = total ? Math.max(.001, done / total) * len : 0;
+    s.append(c('#e7e4dd'), c('#1f7a4d', part.toFixed(1) + ' ' + len.toFixed(1)));
+    return s;
   }
 
   function refresh() {
@@ -1801,13 +1948,13 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     const of = key => all.filter(e => e.cat === key);
     const skipped = of('noise');
     const back = minutesOf(skipped.reduce((n, e) => n + (e.info.words || 0), 0));
-    // Phrases, with a small bump when one grows
-    for (const [key] of CATS) {
+    // Counts, with a small bump when one grows
+    for (const key of Object.keys(VIEWS)) {
       const n = of(key).length, ph = panel.querySelector('.gl-ph[data-cat="' + key + '"]');
       if (!ph) continue;
-      const text = VIEWS[key].phrase(n);
-      if (ph.textContent !== text) {
-        ph.textContent = text;
+      const num = ph.querySelector('.gl-n');
+      if (num.textContent !== String(n)) {
+        num.textContent = String(n);
         if (last[key] != null && n > last[key]) {
           ph.classList.remove('gl-bump'); void ph.offsetWidth; ph.classList.add('gl-bump');
           if ((key === 'apply' || key === 'gigs') && buddy()) buddy().peek(ph);
@@ -1815,46 +1962,44 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
       }
       last[key] = n;
       ph.classList.toggle('gl-zero', n === 0);
+      ph.setAttribute('aria-label', n + ' ' + (key === 'noise' ? 'skipped' : key === 'read' ? 'worth reading' : key === 'apply' ? 'to apply' : n === 1 ? 'gig' : 'gigs'));
     }
-    // The big answer for the view you picked
-    const mine = of(state.pick), v = VIEWS[state.pick];
-    const heroN = panel.querySelector('.gl-hero-n'), heroW = panel.querySelector('.gl-hero-w'), heroS = panel.querySelector('.gl-hero-sub');
-    heroN.style.color = v.color;
-    if (state.pick === 'noise') {
-      heroN.textContent = skipped.length ? back + ' min' : '0';
-      heroW.textContent = skipped.length ? 'back, from ' + skipped.length + (skipped.length === 1 ? ' post' : ' posts') + ' you didn\u2019t need' : 'Nothing skipped yet';
-      heroS.textContent = '';
-    } else {
-      heroN.textContent = String(mine.length);
-      heroW.textContent = v.hero(mine.length);
-      const fresh = mine.filter(e => !e.seen).length;
-      heroS.textContent = state.pick === 'read' && mine.length
-        ? 'About ' + minutesOf(mine.reduce((n, e) => n + e.info.words, 0)) + ' min of reading'
-        : mine.length && fresh && fresh < mine.length ? fresh + ' you haven\u2019t seen yet' : '';
-    }
-    // The finish line, said only as far as it is true: Greenlight knows the posts loaded so far, not the whole feed.
+    const skipW = panel.querySelector('.gl-skip-w');
+    const skipText = skipped.length ? 'skipped · ' + back + ' min back' : 'skipped';
+    if (skipW && skipW.textContent !== skipText) skipW.textContent = skipText;
+
+    // The ring, said only as far as it is true: Greenlight knows the posts loaded so far, not the whole feed.
     const worth = all.filter(e => e.cat !== 'noise');
-    const caught = !waiting && all.length >= 8 && worth.every(e => e.seen);
+    const seenN = worth.filter(e => e.seen).length;
+    const caught = !waiting && all.length >= 8 && seenN === worth.length;
     const doneEl = panel.querySelector('.gl-done');
-    const doneText = waiting ? 'Sorting ' + waiting + ' more\u2026'
-      : !caught ? ''
-      : worth.length ? 'You\u2019re caught up: you\u2019ve seen everything worth your time in the ' + all.length + ' posts loaded so far' + (skipped.length ? ', and skipped ' + back + ' min of the rest.' : '.')
-      : 'Nothing worth your time in the ' + all.length + ' posts loaded so far.';
-    if (doneEl.dataset.text !== doneText) {
-      doneEl.dataset.text = doneText;
+    const doneKey = waiting ? 'w' + waiting : caught ? 'c' + all.length + '|' + worth.length : worth.length ? 's' + seenN + '/' + worth.length : '';
+    if (doneEl.dataset.k !== doneKey) {
+      doneEl.dataset.k = doneKey;
       doneEl.replaceChildren();
-      if (doneText) doneEl.append(doneText);
-      if (caught) doneEl.append(el('span', 'gl-done-more', 'LinkedIn loads more as you scroll, and Greenlight keeps sorting.'));
-      doneEl.classList.toggle('is-on', caught);
-      doneEl.classList.toggle('is-busy', !!waiting);
-      if (caught && buddy()) buddy().cheer(doneEl);
+      doneEl.className = 'gl-done' + (caught ? ' is-on' : waiting ? ' is-busy' : worth.length ? ' is-ring' : '');
+      doneEl.removeAttribute('title');
+      if (waiting) doneEl.append(el('span', 'gl-spin'), el('span', 'gl-done-w', 'Sorting ' + waiting + ' more…'));
+      else if (caught) {
+        const tick = el('span', 'gl-done-tick');
+        tick.append(icon('check'));
+        doneEl.append(tick, el('span', 'gl-done-w', worth.length ? 'Caught up' : 'Nothing for you'), el('span', 'gl-done-of', '· ' + all.length + ' loaded'));
+        doneEl.title = (worth.length ? 'You’ve seen every post worth your time among the ' : 'Nothing worth your time among the ') + all.length +
+          ' posts loaded so far. LinkedIn loads more as you scroll, and Greenlight keeps sorting.';
+        if (buddy()) buddy().cheer(doneEl);
+      } else if (worth.length) {
+        doneEl.append(ring(seenN, worth.length), el('span', 'gl-done-w', seenN + ' of ' + worth.length), el('span', 'gl-done-of', 'seen'));
+        doneEl.title = 'Posts worth your time that have been on your screen';
+      }
     }
     // If the meaning check is resting after errors, say so: the sorting is plainer until it comes back.
-    const foot = panel.querySelector('.gl-foot');
-    const footText = meaningPaused() ? 'The meaning check hit errors, so for a few minutes your words alone decide.' : 'Sorted on this computer. Nothing leaves your browser.';
-    if (foot && foot.textContent !== footText) foot.textContent = footText;
+    const footT = panel.querySelector('.gl-foot-t');
+    const footText = meaningPaused() ? 'Meaning check resting: your words alone decide for a few minutes' : 'Sorted on this computer';
+    if (footT && footT.textContent !== footText) footT.textContent = footText;
+
     // The list, rebuilt only when what it shows has changed
-    const k = state.pick + '|' + openGroup + '|' + mine.map(e => e.id + ':' + e.why + ':' + e.seen + ':' + (e.info.near ?? '') + ':' + !!e.node?.isConnected).join('|') + '|' + (mine.length ? '' : emptyText(all));
+    const mine = of(state.pick);
+    const k = state.pick + '|' + openGroup + '|' + openCard + '|' + mine.map(e => e.id + ':' + e.why + ':' + e.seen + ':' + (e.info.near ?? '') + ':' + !!e.node?.isConnected).join('|') + '|' + (mine.length ? '' : emptyText(all));
     if (k === listKey) return;
     listKey = k;
     const list = panel.querySelector('.gl-list');
@@ -1886,60 +2031,105 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     node.tabIndex = 0;
     node.setAttribute('role', 'button');
     node.onclick = fn;
-    node.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === node) { e.preventDefault(); fn(); } };
+    node.onkeydown = ev => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === node) { ev.preventDefault(); fn(); } };
     return node;
   }
-
-  // An opening or a gig, as a ticket: the verdict, the role and the pay above the perforation; who and one button below.
-  function ticket(e) {
-    const i = e.info, gig = i.kind === 'gigs', gone = !e.node?.isConnected;
-    const t = el('article', 'gl-ticket' + (e.seen ? ' is-seen' : '') + (gig ? ' is-gig' : '') + (gone ? ' is-gone' : ''));
-    const body = el('div', 'gl-tk-body');
-    const stamp = el('div', 'gl-tk-stamp gl-tk-' + (gig ? 'gig' : i.level));
-    stamp.textContent = gig ? ['Paid project', i.fresh].filter(Boolean).join(' · ')
-      : [VERDICT[i.level], i.seenTimes >= 3 ? 'seen ' + i.seenTimes + ' times' : '', i.image ? 'read from the poster' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ');
-    const row = el('div', 'gl-tk-row');
-    row.append(el('div', 'gl-tk-role', i.role || 'An opening'));
-    if (i.pay) row.append(el('div', 'gl-tk-pay', i.pay));
-    body.append(stamp, row);
-    if (i.where) body.append(el('div', 'gl-tk-where', i.where));
-    if (i.note) body.append(el('div', 'gl-tk-note gl-tk-' + i.level, i.note));
-    if (gig && i.reach) body.append(el('div', 'gl-tk-reach', i.reach));
-    const stub = el('div', 'gl-tk-stub');
-    stub.append(el('div', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
-    if (!e.seen) stub.firstChild.append(el('span', 'gl-new', 'New'));
-    if (i.href) {
-      const a = el('a', 'gl-tk-act', i.word);
-      a.href = i.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.onclick = ev => { ev.stopPropagation(); buddy()?.cheer(a); };
-      stub.append(a);
-    } else stub.append(btn('gl-tk-act is-quiet', 'Go to post', () => goTo(e, t)));
-    t.append(body, el('div', 'gl-tk-perf'), stub);
-    return pressable(t, () => goTo(e, t));
+  const unseenDot = () => { const d = el('span', 'gl-dot'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Not seen yet'); d.title = 'Not seen yet'; return d; };
+  function chip(box, ic, text, cls, tip) {
+    const c = el('span', 'gl-c' + (cls ? ' ' + cls : ''));
+    if (ic) c.append(icon(ic, 'gl-ic-s'));
+    c.append(text);
+    if (tip) c.title = tip;
+    box.append(c);
   }
 
-  // A post worth reading, as a headline: what it is about, its opening line, who and how long.
+  // An opening or a gig, as a ticket: a light for the verdict, the role, a few facts as icons, and one round button.
+  // Tap the ticket for the full sentences.
+  function ticket(e) {
+    const i = e.info, gig = i.kind === 'gigs', gone = !e.node?.isConnected, open = openCard === e.key;
+    const t = el('article', 'gl-ticket' + (e.seen ? ' is-seen' : '') + (gig ? ' is-gig' : '') + (gone ? ' is-gone' : '') + (open ? ' is-open' : ''));
+    if (!e.seen) t.append(unseenDot());
+    const row = el('div', 'gl-tk-row');
+    const main = btn('gl-tk-main', null, () => { openCard = open ? null : e.key; listKey = null; refresh(); });
+    main.setAttribute('aria-expanded', String(open));
+    const level = gig ? 'gig' : i.level;
+    const light = el('span', 'gl-light gl-light-' + level);
+    light.append(icon(gig ? 'gigs' : level === 'real' ? 'check' : level === 'check' ? 'excl' : 'cross'), quiet(gig ? 'Paid project: ' : VERDICT[i.level] + ': '));
+    light.title = gig ? 'Paid project' : VERDICT[i.level];
+    const text = el('span', 'gl-tk-text');
+    text.append(el('span', 'gl-tk-role', i.role || (gig ? 'A paid project' : 'An opening')));
+    const chips = el('span', 'gl-chips');
+    if (i.pay) chip(chips, null, i.pay, 'gl-c-pay');
+    if (gig) {
+      if (i.age) chip(chips, i.early ? 'sprout' : i.late ? 'hourglass' : 'clock', i.early ? 'early · ' + i.age : i.age, i.early ? 'gl-c-ok' : i.late ? 'gl-c-warn gl-c-late' : '',
+        i.early ? 'Posted ' + i.age + ' ago: early, reply first' : i.late ? 'Posted ' + i.age + ' ago: it may be taken' : 'Posted ' + i.age + ' ago');
+    } else {
+      if (i.place) chip(chips, 'pin', i.place, '', 'Where');
+      if (i.exp) chip(chips, 'bag', i.exp, '', 'Experience');
+    }
+    if (i.seenTimes >= 3) chip(chips, 'ghost', '×' + i.seenTimes, 'gl-c-warn', 'Posted again and again: can mean a ghost job');
+    if (i.warnShort) chip(chips, 'warn', i.warnShort, 'gl-c-warn', i.note);
+    if (i.image) chip(chips, 'image', 'poster', '', 'Read from the picture');
+    else if (PIC_NOTE[i.pic]) chip(chips, 'image', 'unread', 'gl-c-warn', cap(PIC_NOTE[i.pic]));
+    text.append(chips, el('span', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
+    main.append(light, text);
+    row.append(main);
+    if (i.href) {
+      const a = el('a', 'gl-act');
+      a.href = i.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.setAttribute('aria-label', i.word); a.title = i.word;
+      a.append(icon(/^mailto:/.test(i.href) ? 'mail' : 'arrow'));
+      a.onclick = ev => { ev.stopPropagation(); buddy()?.cheer(a); };
+      row.append(a);
+    } else {
+      const go = btn('gl-act is-quiet', null, () => goTo(e, t));
+      const label = gig && i.dm ? 'Go to the post to reply' : 'Go to the post';
+      go.setAttribute('aria-label', label); go.title = label;
+      go.append(icon(gig && i.dm ? 'dm' : 'down'));
+      row.append(go);
+    }
+    t.append(row);
+    if (open) {
+      const more = el('div', 'gl-tk-more');
+      more.append(el('div', 'gl-tk-detail', i.detail || ''), btn('gl-link', gone ? 'Scrolled away' : 'Show the post', () => goTo(e, t)));
+      t.append(more);
+    }
+    return t;
+  }
+
+  // A post worth reading, as a headline: what it is about, its opening line, who and how long. Tap to read it.
   function readRow(e, best) {
     const i = e.info;
-    const r = el('div', 'gl-read' + (e.seen ? ' is-seen' : '') + (e.node?.isConnected ? '' : ' is-gone'));
-    r.append(el('div', 'gl-read-about', (best ? 'Best match · ' : '') + (i.topics?.length ? i.topics.join(', ') : 'Specific and to the point')));
-    r.append(el('div', 'gl-read-line', i.headline || i.first || ''));
-    const mins = minutesOf(i.words);
-    r.append(el('div', 'gl-read-meta', [i.author || 'Someone', i.age, mins > 1 ? mins + ' min read' : '', i.image ? 'read from the image' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ')));
-    return pressable(r, () => goTo(e, r));
+    const r = btn('gl-read' + (e.seen ? ' is-seen' : '') + (e.node?.isConnected ? '' : ' is-gone'), null, () => goTo(e, r));
+    if (!e.seen) r.append(unseenDot());
+    const top = el('span', 'gl-read-top');
+    if (best) { top.append(icon('star', 'gl-ic-s gl-star'), quiet('Best match: ')); }
+    top.append(el('span', 'gl-pill', i.topics?.length ? i.topics.join(' · ') : 'to the point'));
+    const meta = el('span', 'gl-read-meta');
+    meta.append(el('span', 'gl-av', (i.author || '?').trim().charAt(0).toUpperCase()), i.author || 'Someone');
+    if (i.age) meta.append(' · ' + i.age);
+    meta.append(icon('clock', 'gl-ic-s gl-read-clock'), minutesOf(i.words) + ' min');
+    if (i.image) meta.append(icon('image', 'gl-ic-s gl-read-clock'));
+    r.append(top, el('span', 'gl-read-line', i.headline || i.first || ''), meta);
+    return r;
   }
 
-  // Noise, as a receipt: the time you got back, each reason with its count. Tap a line to check what is in it.
+  // Skipped, as a receipt: the time you got back, each reason with its icon and count. Tap a line to check it.
   function receipt(mine, back) {
     const groups = new Map();
     for (const e of mine) { const g = e.info.group || 'Other'; groups.set(g, (groups.get(g) || []).concat(e)); }
     const box = el('div', 'gl-receipt');
+    const head = el('div', 'gl-rc-head');
+    head.append(el('span', 'gl-rc-big', back + ' min'), el('span', 'gl-rc-sub', 'back from ' + mine.length + (mine.length === 1 ? ' post' : ' posts')));
+    box.append(head);
     const lines = [...groups].sort((a, b) => b[1].length - a[1].length);
     for (const [name, ps] of lines) {
       const open = openGroup === name;
       const line = btn('gl-rc-line' + (open ? ' is-open' : ''), null, () => { openGroup = open ? null : name; listKey = null; refresh(); });
       line.setAttribute('aria-expanded', String(open));
-      line.append(el('span', 'gl-rc-name', name), el('span', 'gl-rc-dots'), el('span', 'gl-rc-n', String(ps.length)));
+      const ic = el('span', 'gl-rc-ic' + (name === 'Bait and scams' ? ' is-bait' : ''));
+      ic.append(icon(GROUP_ICON[name] || 'off', 'gl-ic-s'));
+      line.append(ic, el('span', 'gl-rc-name', name), el('span', 'gl-rc-dots'), el('span', 'gl-rc-n', String(ps.length)));
       box.append(line);
       if (open) {
         const sub = el('div', 'gl-rc-posts');
