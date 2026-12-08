@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Greenlight for LinkedIn",
-  "version": "0.15",
+  "version": "0.16",
   "description": "Sorts your LinkedIn feed into Apply, Gigs, Worth reading and Noise, in a panel beside the feed. Flags bait and scam job posts. Runs only in your browser.",
   "permissions": [
     "storage",

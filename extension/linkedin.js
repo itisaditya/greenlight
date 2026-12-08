@@ -1,4 +1,4 @@
-// Greenlight for LinkedIn, v0.12.
+// Greenlight for LinkedIn, v0.16.
 // Sorts your feed into Apply, Gigs, Worth reading and Noise, and gives every post one line that says why.
 // A panel in the right column lists each bucket as cards; tap a card to jump to its post.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
@@ -49,6 +49,28 @@
     store.set(JOBS, seenJobs);
   }
 
+  // A memory that keeps only its newest entries, so a long LinkedIn session can't grow it without end.
+  function lru(max) {
+    const m = new Map();
+    return {
+      has: k => m.has(k),
+      get(k) { if (!m.has(k)) return undefined; const v = m.get(k); m.delete(k); m.set(k, v); return v; },
+      set(k, v) { m.delete(k); m.set(k, v); if (m.size > max) m.delete(m.keys().next().value); },
+      delete: k => m.delete(k),
+      keys: () => [...m.keys()],
+      get size() { return m.size; },
+    };
+  }
+
+  // Only ordinary web addresses and email links ever become buttons. Anything else (javascript:, data:, file:) is dropped.
+  function safeHref(h) {
+    if (!h || !String(h).trim()) return '';
+    try {
+      const u = new URL(h, globalThis.location?.href || 'https://www.linkedin.com/');
+      return /^(https?|mailto):$/.test(u.protocol) && !u.username && !u.password ? u.href : '';
+    } catch (e) { return ''; }
+  }
+
   const norm = s => (s || '').normalize('NFKC');   // turns 𝗯𝗼𝗹𝗱 Unicode back into plain letters
   const count1 = (t, re) => (t.match(re) || []).length;
 
@@ -95,6 +117,69 @@
     [/\bcomment\b.{0,40}\b(interested|yes|city|state|name)\b|\bfollow (me|us|for more)\b/i, 'comment or follow'],
     [/\b(income|earn(ing)?s?|stipend|salary|payout)\b.{0,25}(₹|rs\.?|inr)\s?\d|(₹|rs\.?)\s?\d[\d,]*\s?(per|\/)\s?(day|week)\b/i, 'income promise'],
   ];
+
+  // ---------- Links that borrow a famous company's name ----------
+  // "infosys-careers.in" or "g00gle-jobs.com" puts a big name on a site the company doesn't own. The company's own
+  // addresses and the big hiring platforms (Workday, Greenhouse, Lever...) are fine. A warning only: nothing is hidden.
+  const BRANDS = [
+    ['google', 'Google', 'google.com google.co.in withgoogle.com googleusercontent.com googleapis.com googleblog.com goo.gl g.co'],
+    ['microsoft', 'Microsoft', 'microsoft.com microsoftonline.com microsoft365.com'],
+    ['amazon', 'Amazon', 'amazon.com amazon.in amazon.jobs aboutamazon.com aboutamazon.in amazon.science amazonaws.com'],
+    ['linkedin', 'LinkedIn', 'linkedin.com lnkd.in licdn.com'],
+    ['tcs', 'TCS', 'tcs.com tcsion.com'],
+    ['infosys', 'Infosys', 'infosys.com infosysbpm.com'],
+    ['wipro', 'Wipro', 'wipro.com'],
+    ['accenture', 'Accenture', 'accenture.com'],
+    ['deloitte', 'Deloitte', 'deloitte.com'],
+    ['cognizant', 'Cognizant', 'cognizant.com'],
+    ['capgemini', 'Capgemini', 'capgemini.com'],
+    ['hcl', 'HCL', 'hcltech.com hcl.com hclsoftware.com'],
+    ['ibm', 'IBM', 'ibm.com'],
+    ['oracle', 'Oracle', 'oracle.com oraclecloud.com'],
+    ['adobe', 'Adobe', 'adobe.com adobe.io'],
+    ['salesforce', 'Salesforce', 'salesforce.com'],
+    ['hubspot', 'HubSpot', 'hubspot.com'],
+    ['zoho', 'Zoho', 'zoho.com zoho.in zohocorp.com zohorecruit.com zohorecruit.in'],
+    ['freshworks', 'Freshworks', 'freshworks.com'],
+    ['flipkart', 'Flipkart', 'flipkart.com flipkartcareers.com'],
+    ['razorpay', 'Razorpay', 'razorpay.com'],
+    ['paytm', 'Paytm', 'paytm.com'],
+    ['swiggy', 'Swiggy', 'swiggy.com swiggy.in'],
+    ['zomato', 'Zomato', 'zomato.com'],
+    ['airtel', 'Airtel', 'airtel.in airtel.com'],
+    ['netflix', 'Netflix', 'netflix.com netflix.net'],
+    ['nvidia', 'NVIDIA', 'nvidia.com'],
+    ['openai', 'OpenAI', 'openai.com chatgpt.com'],
+    ['anthropic', 'Anthropic', 'anthropic.com claude.ai claude.com'],
+  ].map(([key, name, own]) => {
+    // Letters that pass for others in a web address: g00gle, rnicrosoft, amaz0n. Short names must match exactly, at the start.
+    const LOOKS = { o: '[o0]', i: '[i1l]', l: '[l1i]', e: '[e3]', a: '[a4]', s: '[s5]', t: '[t7]', m: '(?:m|rn)', w: '(?:w|vv)', g: '[g9q]', b: '[b8]' };
+    const re = key.length >= 5 ? new RegExp(key.split('').map(c => LOOKS[c] || c).join('')) : new RegExp('^' + key);
+    return { key, name, own: own.split(' '), re };
+  });
+  // Hiring platforms host every company's jobs at company.platform.com: a big name there is normal.
+  const PLATFORMS = ['myworkdayjobs.com', 'myworkdaysite.com', 'workday.com', 'greenhouse.io', 'lever.co', 'ashbyhq.com', 'smartrecruiters.com',
+    'icims.com', 'taleo.net', 'successfactors.com', 'successfactors.eu', 'workable.com', 'keka.com', 'darwinbox.in', 'darwinbox.com',
+    'naukri.com', 'instahyre.com', 'wellfound.com', 'cutshort.io', 'hirist.tech', 'iimjobs.com', 'freshteam.com', 'recruitee.com',
+    'teamtailor.com', 'bamboohr.com', 'jobvite.com', 'eightfold.ai', 'phenompeople.com'];
+  const TLD = 'com|in|co|io|net|org|ai|app|tech|xyz|top|site|online|live|info|biz|me|us|uk|cc|ly|gl|link|click|store|shop|jobs|careers|work|today|club|space|website|pro|dev|cloud|digital|global|world|news|support|services|solutions|agency|group|team|life|one|vip|icu|buzz|fun';
+  const DOMAINS = new RegExp('(?<![\\w.-])(?:https?:\\/\\/)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:' + TLD + '))(?![\\w-])', 'gi');
+  const under = (host, d) => host === d || host.endsWith('.' + d);
+  const hostOf = u => { try { return new URL(/^[a-z]+:/i.test(u) ? u : 'https://' + u).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
+  // Every web address and email domain in the post (and its links) that uses a big name it doesn't own.
+  function lookalikes(text, urls = []) {
+    const hosts = new Set();
+    for (const m of (text || '').matchAll(DOMAINS)) hosts.add(m[1].toLowerCase().replace(/^www\./, ''));
+    for (const u of urls) { const h = /^mailto:/i.test(u) ? u.split('@')[1] || '' : hostOf(u); if (h) hosts.add(h.toLowerCase()); }
+    const out = [];
+    for (const host of hosts) {
+      if (PLATFORMS.some(d => under(host, d))) continue;
+      const parts = host.split(/[.-]+/).slice(0, -1);   // the name, without its ending (.com, .in)
+      const b = BRANDS.find(b => !b.own.some(d => under(host, d)) && parts.some(p => b.re.test(p)));
+      if (b) out.push({ host, brand: b.name, own: b.own[0] });
+    }
+    return out;
+  }
 
   // ---------- Is this an opening? Signs for and against, added up (an idea we took from JobLens) ----------
   const ROLE_WORDS = 'engineers?|developers?|writers?|designers?|analysts?|managers?|interns?|leads?(?![ \\t]+[A-Za-z])|specialists?|executives?|associates?|consultants?|scientists?|architects?|marketers?|editors?|recruiters?|creators?|strategists?|directors?|officers?|coordinators?|representatives?|sdrs?|bdrs?|technicians?|modell?ers?|supervisors?|operators?|administrators?|programmers?|testers?|advisors?|advocates?|technologists?|accountants?|nurses?|teachers?|trainers?';
@@ -247,6 +332,10 @@
     const mails = [d.mail, ...(extra.mails || [])].filter(Boolean);
     const urls = [d.url, ...(extra.urls || [])].filter(Boolean);
     if (mails.some(m => PERSONAL_MAIL.test(m)) && !mails.some(m => !PERSONAL_MAIL.test(m))) flags.push({ k: 'check', words: 'personal email, not a company address' });
+    // A site or email that borrows a big company's name: a warning, never a reason to hide the post
+    const fakes = lookalikes(t, urls.concat(mails.map(m => 'mailto:' + m)));
+    for (const x of fakes.slice(0, 2)) flags.push({ k: 'link', words: x.host + ' is not ' + x.own });
+    const borrowed = h => fakes.some(x => x.host === h);
     const realLink = urls.find(u => !BADLINK.test(u));
     const realMail = mails.find(m => !PERSONAL_MAIL.test(m));
     if (realLink || realMail || extra.jobLink) for (let i = flags.length - 1; i >= 0; i--) if (/^asks you to DM/.test(flags[i].words)) flags.splice(i, 1);
@@ -266,9 +355,13 @@
     let level = 'real';
     if (flags.some(f => f.k === 'scam')) level = 'scam';
     else if (flags.some(f => f.lead)) level = 'fake';
-    else if (flags.some(f => f.k === 'fake')) level = (realLink || realMail || extra.jobLink) && (js >= 4 || gig) ? 'check' : 'fake'; // on a real opening, a real link outweighs comment-bait
-    else if (flags.some(f => f.k === 'check')) level = 'check';
-    const order = { scam: 0, fake: 1, check: 2 };
+    else if (flags.some(f => f.k === 'fake')) {
+      // On a real opening, a real link outweighs comment-bait. A link that borrows a big name doesn't count as real.
+      const trusted = (realLink && !borrowed(hostOf(realLink))) || (realMail && !borrowed((realMail.split('@')[1] || '').toLowerCase())) || extra.jobLink;
+      level = trusted && (js >= 4 || gig) ? 'check' : 'fake';
+    }
+    else if (flags.some(f => f.k === 'check' || f.k === 'link')) level = 'check';
+    const order = { scam: 0, fake: 1, link: 2, check: 3 };
     flags.sort((a, b) => order[a.k] - order[b.k]);
 
     const routeNote = !(realLink || realMail || extra.jobLink) ? (inComments ? 'apply link is in the comments' : careersPage ? 'apply on their careers page' : '') : '';
@@ -321,6 +414,7 @@
       let u;
       try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { return; }
       if (u.protocol === 'mailto:') { if (box && box.contains(a)) mails.push(u.pathname); return; }
+      if (!/^https?:$/.test(u.protocol)) return;   // only ordinary web addresses can become an Apply button
       if (/(^|\.)linkedin\.com$/.test(u.host)) {
         if (!jobLink && JOB_CARD.test(u.pathname)) jobLink = u.origin + u.pathname;
         return;
@@ -495,8 +589,7 @@
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
   const VERDICT = { real: 'Real opening', check: 'Check first', fake: 'Bait', scam: 'Scam signs' };
-  const done = new WeakMap();
-  const info = new WeakMap();   // post -> what its card in the panel shows
+  const done = new WeakMap();   // post box -> what it was last sorted on
   let nextId = 1;
 
   // The words of a post's line, as plain parts. Openings in Apply and Gigs get the fuller verdict below instead.
@@ -512,32 +605,39 @@
   }
 
   // One line per post: what bucket it is in, and why.
-  function line(kind, name, why, fromImage) {
+  function line(kind, name, why, fromImage, pic) {
     const row = el('div', 'gl-line gl-l-' + kind);
     row.append(el('span', 'gl-l-name', name));
     if (why) row.append(el('span', 'gl-l-why', why));
     if (fromImage) row.append(el('span', 'gl-l-why gl-l-img', 'read from the image'));
+    else if (PIC_NOTE[pic]) row.append(el('span', 'gl-l-why gl-l-img', PIC_NOTE[pic]));
     return row;
   }
 
   // ---------- Reading the words in a picture ----------
-  // Some posts are only a poster ("We're hiring" on an image). For a post with almost no words and one big picture,
-  // Tesseract reads the picture. It runs in Chrome's offscreen page, inside a worker, so LinkedIn's tab never waits
-  // for it. One picture at a time; each is read once.
+  // Some posts are only a poster ("We're hiring" on an image). For a post with almost no words and big pictures,
+  // Tesseract reads up to three of them (the job is sometimes on the second). It runs in Chrome's offscreen page,
+  // inside a worker, so LinkedIn's tab never waits for it. One picture at a time. English only: other scripts come
+  // out as nothing, and the post is sorted on its own words.
   const FEW_WORDS = 15;
   const words = t => count1(t || '', /[\p{L}\p{N}]{2,}/gu);
-  const ocr = { got: new Map(), wait: [], busy: false, n: 0, ms: 0, max: 0, init: 0, fail: 0 };
+  // got: picture -> its words ('' when none, null while reading). how: 'read', 'none' (no words in it), 'unclear'
+  // (words, but too blurry to trust) or 'failed' (the reader broke). Both forget the oldest pictures past 200.
+  const ocr = { got: lru(200), how: lru(200), wait: [], busy: false, n: 0, ms: 0, max: 0, init: 0, fail: 0 };
   const imgKey = u => u.split('?')[0];
-  function postImage(post) {
+  function postImages(post) {
+    const out = [];
     for (const img of post.querySelectorAll(SEL.image)) {
       if (img.closest(SEL.text + ', .gl-top')) continue;
       const src = img.currentSrc || img.src || '';
       if (!/^https:\/\/media\.licdn\.com\//.test(src) || /profile-|company-logo|school-logo/.test(src)) continue;
       if (img.getBoundingClientRect().width < 300 && img.naturalWidth < 300) continue;
-      return src;
+      if (!out.some(s => imgKey(s) === imgKey(src))) out.push(src);
+      if (out.length === 3) break;
     }
-    return null;
+    return out;
   }
+  const postImage = post => postImages(post)[0] || null;
   // Tesseract's raw output, cut down to the lines that look like words.
   const tidyOcr = s => s.split('\n').map(l => l.replace(/\s+/g, ' ').trim())
     .filter(l => l.length >= 3 && count1(l, /\p{L}/gu) / l.length > 0.6).join('\n');
@@ -556,8 +656,10 @@
     ocr.busy = true;
     const src = ocr.wait.shift();
     const end = (r) => {
-      const text = r && !r.error && r.conf >= 45 ? tidyOcr(r.text || '') : '';
-      ocr.got.set(imgKey(src), words(text) >= 4 ? text : '');
+      const text = r && !r.error ? tidyOcr(r.text || '') : '';
+      const ok = r && !r.error && r.conf >= 45 && words(text) >= 4;
+      ocr.got.set(imgKey(src), ok ? text : '');
+      ocr.how.set(imgKey(src), ok ? 'read' : !r || r.error ? 'failed' : words(text) >= 4 ? 'unclear' : 'none');
       if (r?.ms) { ocr.n++; ocr.ms += r.ms.ocr; ocr.max = Math.max(ocr.max, r.ms.ocr); ocr.init = Math.max(ocr.init, r.ms.init); }
       else ocr.fail++;
       const avg = ocr.n ? Math.round(ocr.ms / ocr.n) : 0;
@@ -581,40 +683,82 @@
   // judged by their titles, as before. If the model can't run, the rules alone decide.
   const CLOSE_ENOUGH = 0.32;   // tested on 63 hand-sorted real posts, comparing with your words and their fields' descriptions:
                                // keeps all 10 useful ones, drops 7 of 22 off-topic. 0.34 starts losing useful ones.
-  const near = { got: new Map(), wait: [], busy: false, off: false, n: 0, ms: 0 };
-  const nearKey = t => state.want + '|' + t.slice(0, 600);
+  // got: what the model read -> its closeness (forgets the oldest past 400). ok: it has answered at least once.
+  // Three failures in a row pause it for 1, 2, 4... up to 10 minutes; then it tries again. Meanwhile the rules decide.
+  const near = { got: lru(400), wait: [], busy: false, ok: false, fails: 0, offUntil: 0, pauses: 0, round: 0, n: 0, ms: 0 };
   // What a post is compared with: each of your words, plus a plain description of each field your words belong to.
   const probes = () => wantWords().concat(topicList().abouts || []).join(';');
-  // A number from 0 to 1 once measured, null while waiting, '' when it can't be measured.
+  // What the model reads. A long post becomes its opening, the sentences that name your words, a role or pay, and its
+  // ending, so a job buried under a long story still counts. Reading every word would be slower, not better.
+  const MEANING_MAX = 1200;
+  function meaningInput(text) {
+    const t = (text || '').trim();
+    if (t.length <= MEANING_MAX) return t;
+    const head = t.slice(0, 450), tail = t.slice(-250);
+    const mine = topicList().list || [];
+    const keep = [];
+    let room = MEANING_MAX - head.length - tail.length - 10;
+    for (const s of t.slice(450, -250).split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean)) {
+      if (room < 40) break;
+      const yours = mine.some(it => it.w === 2 && it.re.test(s));
+      const job = HAS_ROLE.test(s) && /\b(hiring|looking for|seeking|role|position|opening|join)\b/i.test(s);
+      const terms = /\b(lpa|ctc|salary|stipend|budget|per (month|hour|project)|remote|hybrid)\b|₹|\$\s?\d/i.test(s);
+      if (yours || job || terms) { const piece = s.slice(0, room); keep.push(piece); room -= piece.length + 3; }
+    }
+    return [head, ...keep, tail].join(' … ');
+  }
+  const meaningOn = () => !!state.want && !!globalThis.chrome?.runtime?.id;
+  const meaningPaused = () => Date.now() < near.offUntil;
+  // A number from 0 to 1 once measured, null while waiting, '' when it can't be measured (the rules decide).
   function closeness(text) {
-    if (near.off || !state.want || !globalThis.chrome?.runtime?.id) return '';
-    const k = nearKey(text);
+    if (!meaningOn() || meaningPaused()) return '';
+    const input = meaningInput(text);
+    const k = probes() + '|' + input;   // the exact words the model reads: two posts never share an answer
     if (near.got.has(k)) return near.got.get(k);
     near.got.set(k, null);
-    near.wait.push([k, text.slice(0, 1200)]);
+    near.wait.push([k, input]);
     setTimeout(measure, 0);
     return null;
   }
   function measure() {
-    if (near.busy || !near.wait.length) return;
+    if (near.busy || !near.wait.length || meaningPaused()) return;
     near.busy = true;
     const batch = near.wait.splice(0, 12);
     const want = probes();
     let over = false;
     const finish = r => {
       if (over) return; over = true; clearTimeout(late);
-      if (r?.scores) { batch.forEach(([k], i) => near.got.set(k, r.scores[i])); near.n += batch.length; near.ms += (r.ms?.each || 0) * batch.length; }
-      else { batch.forEach(([k]) => near.got.set(k, '')); if (++near.fail >= 3) near.off = true; console.info('[Greenlight] meaning check failed:', r?.error); }
-      document.documentElement.dataset.glMeaning = JSON.stringify({ measured: near.n, avgMs: near.n ? Math.round(near.ms / near.n) : 0, startMs: r?.ms?.start, off: near.off });
+      if (r?.scores) {
+        batch.forEach(([k], i) => near.got.set(k, r.scores[i]));
+        near.n += batch.length; near.ms += (r.ms?.each || 0) * batch.length;
+        near.ok = true; near.fails = 0; near.pauses = 0;
+      } else {
+        batch.forEach(([k]) => near.got.set(k, ''));
+        console.info('[Greenlight] meaning check failed:', r?.error);
+        if (++near.fails >= 3) pauseMeaning();
+      }
+      document.documentElement.dataset.glMeaning = JSON.stringify({ measured: near.n, avgMs: near.n ? Math.round(near.ms / near.n) : 0, startMs: r?.ms?.start, paused: meaningPaused() });
       near.busy = false;
       tick();
       measure();
     };
-    const late = setTimeout(() => finish({ error: 'no answer' }), 60000);
+    // The first answer includes starting the model (a few seconds); after that a batch takes a second or two.
+    const late = setTimeout(() => finish({ error: 'no answer' }), near.ok ? 15000 : 30000);
     try { chrome.runtime.sendMessage({ type: 'gl-meaning', want, texts: batch.map(([, t]) => t) }).then(finish, e => finish({ error: String(e?.message || e) })); }
     catch (e) { finish({ error: String(e?.message || e) }); }
   }
-  near.fail = 0;
+  function pauseMeaning() {
+    near.fails = 0;
+    const ms = Math.min(10, 2 ** near.pauses++) * 60000;
+    near.offUntil = Date.now() + ms;
+    near.wait.splice(0).forEach(([k]) => near.got.set(k, ''));   // posts still waiting: the rules decide for now
+    setTimeout(() => {
+      near.offUntil = 0;
+      near.got.keys().forEach(k => { if (near.got.get(k) === '') near.got.delete(k); });
+      near.round++;   // every post is looked at again, so the ones the rules sorted alone get measured now
+      tick();
+    }, ms + 50);
+  }
 
   // Who wrote it: the last name link before the post's words ("Ananya likes this" comes first, the author after).
   function authorOf(post) {
@@ -665,9 +809,46 @@
     return 'Other';
   }
 
+  // ---------- Every post Greenlight has sorted, kept by who wrote it and how it starts ----------
+  // LinkedIn can throw away a post's box as you scroll and build a new one later. The panel keeps its own list, so its
+  // counts, "seen" and "caught up" don't depend on which boxes happen to be on the page right now.
+  const ledger = new Map();   // key -> { id, key, cat, why, seen, info, node }
+  const LEDGER_MAX = 1000;
+  let waiting = 0;            // posts still being read (a picture, or the meaning check), counted on every pass
+  const URN = /urn:li:(activity|ugcPost|share):\d+/;
+  function keyOf(post) {
+    if (post.dataset.glKey) return post.dataset.glKey;
+    const own = post.getAttribute('data-urn') || post.querySelector('[data-urn*="urn:li:activity"], [data-urn*="urn:li:ugcPost"], [data-urn*="urn:li:share"]')?.getAttribute('data-urn') || '';
+    const link = post.querySelector('a[href*="urn:li:activity:"], a[href*="urn:li:ugcPost:"], a[href*="urn:li:share:"]')?.getAttribute('href') || '';
+    const urn = (own.match(URN) || link.match(URN) || [])[0];
+    const start = postText(post).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 12).join(' ');
+    const k = urn ? 'u:' + urn : 'a:' + authorOf(post) + '|' + start + (words(start) < 12 ? '|' + imgKey(postImage(post) || '') : '');
+    post.dataset.glKey = k;
+    return k;
+  }
+  function entry(post) {
+    const key = keyOf(post);
+    let e = ledger.get(key);
+    if (!e) {
+      e = { id: nextId++, key, cat: '', why: '', seen: false, info: null, node: null };
+      ledger.set(key, e);
+      if (ledger.size > LEDGER_MAX) ledger.delete(ledger.keys().next().value);
+    }
+    e.node = post;
+    if (post.dataset.glSeen) e.seen = true;
+    if (e.seen) post.dataset.glSeen = '1';   // a box LinkedIn rebuilt keeps what you've seen
+    return e;
+  }
+  // The post's box on the page, if LinkedIn still has it.
+  function boxOf(e) {
+    if (e.node?.isConnected) return e.node;
+    e.node = feedPosts().find(p => p.dataset.glKey === e.key) || null;
+    return e.node;
+  }
+
   // ---------- Which posts you have actually seen ----------
   // A post counts as seen once at least half of it (or half your screen of it) has been in view for a second and a bit.
-  // This is what lets Greenlight say "you're caught up": the feed has an end, even if LinkedIn doesn't show one.
+  // That is what "caught up" is built on: every post worth your time, among those loaded so far, has been in front of you.
   const SEEN_MS = 1200;
   const seenTimer = new WeakMap();
   const seenWatch = 'IntersectionObserver' in globalThis ? new IntersectionObserver(es => {
@@ -675,23 +856,35 @@
       const p = e.target;
       const enough = e.isIntersecting && (e.intersectionRatio >= .5 || e.intersectionRect.height >= innerHeight * .5);
       if (enough && !p.dataset.glSeen && !seenTimer.has(p)) {
-        seenTimer.set(p, setTimeout(() => { seenTimer.delete(p); p.dataset.glSeen = '1'; if (panel && !asking) refresh(); }, SEEN_MS));
+        seenTimer.set(p, setTimeout(() => {
+          seenTimer.delete(p);
+          p.dataset.glSeen = '1';
+          const en = ledger.get(p.dataset.glKey);
+          if (en) en.seen = true;
+          if (panel && !asking) refresh();
+        }, SEEN_MS));
       } else if (!enough && seenTimer.has(p)) { clearTimeout(seenTimer.get(p)); seenTimer.delete(p); }
     }
   }, { threshold: [0, .25, .5, .75, 1] }) : null;
 
+  const PIC_NOTE = { failed: 'couldn’t read the picture', unclear: 'picture too unclear to read' };
   function mark(post) {
     const raw = postText(post);
-    const src = words(raw) < FEW_WORDS && !isAd(post) ? postImage(post) : null;
-    const seen = src ? readImage(src) : '';
+    const srcs = words(raw) < FEW_WORDS && !isAd(post) ? postImages(post) : [];
+    const pics = srcs.map(readImage);
+    const reading = pics.some(x => x === null);
+    if (reading) waiting++;
+    const seen = pics.filter(Boolean).join('\n');
+    // What became of the pictures: '' (none, or still reading), 'read', 'none', 'unclear' or 'failed'
+    const pic = reading || !srcs.length ? '' : seen ? 'read' : srcs.map(s => ocr.how.get(imgKey(s))).find(h => PIC_NOTE[h]) || 'none';
     const text = seen ? (raw + '\n' + seen).trim() : raw;
     if (!text) return;   // nothing to read yet: a picture still being read, or a LinkedIn module
-    const sig = text + '|' + state.want + '|' + post.querySelectorAll('a[href]').length;
+    const sig = text + '|' + state.want + '|' + post.querySelectorAll('a[href]').length + '|' + near.round + '|' + pic;
     if (done.get(post) === sig) return;
     let r = classify(text, extraFor(post));
     if (r.show === 'read' && r.topics?.length) {
       const c = closeness(text);
-      if (c === null) return;   // still being measured: sorted in a moment
+      if (c === null) { waiting++; return; }   // still being measured: sorted in a moment
       if (c !== '' && c < CLOSE_ENOUGH) r = { cat: 'noise', why: 'mentions ' + r.topics.join(', ') + ', but not about your work', show: 'noise' };
     }
     const first = !done.has(post);
@@ -699,12 +892,14 @@
     post.querySelectorAll(':scope > .gl-top').forEach(n => n.remove());
     post.dataset.glCat = r.cat;
     post.dataset.glWhy = r.why || '';
-    if (!post.dataset.glId) post.dataset.glId = nextId++;
     if (!r.show) return;
+    const en = entry(post);
+    en.cat = r.cat;
+    en.why = r.why || '';
 
     if (seenWatch && !post.dataset.glWatch) { post.dataset.glWatch = '1'; seenWatch.observe(post); }
     const age = ageOf(post);
-    const card = { author: authorOf(post), first: firstLine(raw) || firstLine(seen), image: !!seen, kind: r.cat, words: words(text),
+    const card = { author: authorOf(post), first: firstLine(raw) || firstLine(seen), image: !!seen, pic, kind: r.cat, words: words(text),
       age: age?.label || '', headline: headline(raw || seen) };
     const top = el('div', 'gl-top');
     if (r.show === 'job') {
@@ -712,12 +907,13 @@
       const head = el('div', 'gl-job');
       head.append(el('span', 'gl-verdict gl-v-' + a.level, VERDICT[a.level]));
       if (a.gig) head.append(el('span', 'gl-gig', 'Freelance'));
-      if (a.applyHref) {
+      const href = safeHref(a.applyHref);
+      if (href) {
         const link = el('a', 'gl-apply', a.applyWord);
-        link.href = a.applyHref; link.target = '_blank'; link.rel = 'noopener';
+        link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
         link.addEventListener('click', () => buddy()?.cheer(link));
         head.append(link);
-        card.href = a.applyHref; card.word = a.applyWord;
+        card.href = href; card.word = a.applyWord;
       }
       top.append(head);
       const parts = [d.role, d.place, d.pay, d.exp].filter(Boolean);
@@ -730,6 +926,7 @@
       if (mem && mem.days.length >= 3) notes.push('seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + ' (repeat posts can mean a ghost job)');
       else if (mem && mem.days.length === 2) notes.push('seen before, on ' + shortDate(mem.first));
       if (seen) notes.push('read from the image');
+      else if (PIC_NOTE[pic]) notes.push(PIC_NOTE[pic]);
       if (notes.length) top.append(el('div', 'gl-notes gl-n-' + a.level, cap(notes.slice(0, 3).join(' · '))));
       card.why = [VERDICT[a.level], d.role, d.place, d.pay].filter(Boolean).join(' · ');
       card.tone = a.level;
@@ -753,7 +950,7 @@
       }
     } else {
       const d = describe(r);
-      top.append(line(d.kind, d.name, d.why, !!seen));
+      top.append(line(d.kind, d.name, d.why, !!seen, pic));
       card.why = (d.kind === 'bait' ? d.name + ' · ' : '') + (d.why || '');
       card.tone = d.kind;
       card.reason = d.why || '';
@@ -762,7 +959,7 @@
       if (r.cat === 'noise') card.group = groupOf(r.why || '', r.show);
     }
     if (seen) card.why += ' · read from the image';
-    info.set(post, card);
+    en.info = card;
     post.prepend(top);
   }
 
@@ -787,9 +984,16 @@
     } else {
       // A narrow window has no right column: the panel sits on top of the feed instead.
       const first = feedPosts()[0];
-      if (!first?.parentElement) return false;
-      panel.classList.add('gl-inline');
-      if (panel.nextElementSibling !== first) first.parentElement.insertBefore(panel, first);
+      if (first?.parentElement) {
+        panel.classList.add('gl-inline');
+        if (panel.nextElementSibling !== first) first.parentElement.insertBefore(panel, first);
+      } else {
+        // No posts and no right column. After a while, say so at the top of the page rather than not at all.
+        const main = document.querySelector('main');
+        if (!main || Date.now() - born < 15000) return false;
+        panel.classList.add('gl-inline');
+        if (main.firstElementChild !== panel) main.prepend(panel);
+      }
     }
     fitPanel();
     return true;
@@ -829,7 +1033,7 @@
   }
 
   function drawPanel() {
-    if (!placePanel()) return;
+    if (!placePanel()) return false;
     const key = (asking ? 'ask|' : 'tabs|') + state.want + '|' + state.pick;
     if (panel.dataset.key !== key) {
       panel.dataset.key = key;
@@ -838,6 +1042,7 @@
       asking ? drawAsk() : drawTabs();
     }
     if (!asking) refresh();
+    return true;
   }
 
   // The panel answers one question: is anything here worth my time? One big answer, four phrases to switch between.
@@ -870,11 +1075,22 @@
     panel.append(head, hero, phrases, finishLine, el('div', 'gl-list'), el('div', 'gl-foot', 'Sorted on this computer. Nothing leaves your browser.'));
   }
 
+  // What an empty view says, told apart: still loading, no posts found at all, only ads so far, or nothing yours yet.
+  function emptyText(all) {
+    if (!all.length) {
+      if (waiting) return 'Sorting your feed…';
+      if (!feedPosts().length) return Date.now() - born < 15000 ? 'Waiting for your feed to load…'
+        : 'Can’t find any posts on this page. If your feed is showing, LinkedIn may have changed its layout.';
+      return 'Only ads and LinkedIn’s own boxes so far. Scroll and it keeps sorting.';
+    }
+    return state.pick === 'noise' ? 'Nothing skipped in what has loaded so far.' : 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.';
+  }
+
   function refresh() {
-    const posts = feedPosts().filter(p => p.dataset.glCat && p.dataset.glCat !== 'ad' && info.has(p));
-    const of = key => posts.filter(p => p.dataset.glCat === key);
+    const all = [...ledger.values()].filter(e => e.info);
+    const of = key => all.filter(e => e.cat === key);
     const skipped = of('noise');
-    const back = minutesOf(skipped.reduce((n, p) => n + (info.get(p).words || 0), 0));
+    const back = minutesOf(skipped.reduce((n, e) => n + (e.info.words || 0), 0));
     // Phrases, with a small bump when one grows
     for (const [key] of CATS) {
       const n = of(key).length, ph = panel.querySelector('.gl-ph[data-cat="' + key + '"]');
@@ -901,39 +1117,61 @@
     } else {
       heroN.textContent = String(mine.length);
       heroW.textContent = v.hero(mine.length);
-      const fresh = mine.filter(p => !p.dataset.glSeen).length;
+      const fresh = mine.filter(e => !e.seen).length;
       heroS.textContent = state.pick === 'read' && mine.length
-        ? 'About ' + minutesOf(mine.reduce((n, p) => n + info.get(p).words, 0)) + ' min of reading'
+        ? 'About ' + minutesOf(mine.reduce((n, e) => n + e.info.words, 0)) + ' min of reading'
         : mine.length && fresh && fresh < mine.length ? fresh + ' you haven\u2019t seen yet' : '';
     }
-    // The finish line: everything worth your time has been in front of you
-    const worth = posts.filter(p => p.dataset.glCat !== 'noise');
-    const caught = posts.length >= 8 && worth.length > 0 && worth.every(p => p.dataset.glSeen);
+    // The finish line, said only as far as it is true: Greenlight knows the posts loaded so far, not the whole feed.
+    const worth = all.filter(e => e.cat !== 'noise');
+    const caught = !waiting && all.length >= 8 && worth.every(e => e.seen);
     const doneEl = panel.querySelector('.gl-done');
-    const doneText = caught ? 'You\u2019re caught up. You\u2019ve seen everything worth your time' + (skipped.length ? ', and skipped ' + back + ' min of the rest.' : '.') : '';
-    if (doneEl.textContent !== doneText) {
-      doneEl.textContent = doneText;
+    const doneText = waiting ? 'Sorting ' + waiting + ' more\u2026'
+      : !caught ? ''
+      : worth.length ? 'You\u2019re caught up: you\u2019ve seen everything worth your time in the ' + all.length + ' posts loaded so far' + (skipped.length ? ', and skipped ' + back + ' min of the rest.' : '.')
+      : 'Nothing worth your time in the ' + all.length + ' posts loaded so far.';
+    if (doneEl.dataset.text !== doneText) {
+      doneEl.dataset.text = doneText;
+      doneEl.replaceChildren();
+      if (doneText) doneEl.append(doneText);
+      if (caught) doneEl.append(el('span', 'gl-done-more', 'LinkedIn loads more as you scroll, and Greenlight keeps sorting.'));
       doneEl.classList.toggle('is-on', caught);
+      doneEl.classList.toggle('is-busy', !!waiting);
       if (caught && buddy()) buddy().cheer(doneEl);
     }
+    // If the meaning check is resting after errors, say so: the sorting is plainer until it comes back.
+    const foot = panel.querySelector('.gl-foot');
+    const footText = meaningPaused() ? 'The meaning check hit errors, so for a few minutes your words alone decide.' : 'Sorted on this computer. Nothing leaves your browser.';
+    if (foot && foot.textContent !== footText) foot.textContent = footText;
     // The list, rebuilt only when what it shows has changed
-    const k = state.pick + '|' + openGroup + '|' + mine.map(p => p.dataset.glId + ':' + p.dataset.glWhy + ':' + (p.dataset.glSeen || '') + ':' + (info.get(p).near ?? '')).join('|');
+    const k = state.pick + '|' + openGroup + '|' + mine.map(e => e.id + ':' + e.why + ':' + e.seen + ':' + (e.info.near ?? '') + ':' + !!e.node?.isConnected).join('|') + '|' + (mine.length ? '' : emptyText(all));
     if (k === listKey) return;
     listKey = k;
     const list = panel.querySelector('.gl-list');
     const keep = list.scrollTop;
     let items;
-    if (!mine.length) items = [el('div', 'gl-empty', state.pick === 'noise' ? 'Nothing skipped in what has loaded so far.' : 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.')];
+    if (!mine.length) items = [el('div', 'gl-empty', emptyText(all))];
     else if (state.pick === 'apply' || state.pick === 'gigs') items = mine.map(ticket);
     else if (state.pick === 'read') {
-      const sorted = mine.slice().sort((a, b) => (info.get(b).near ?? -1) - (info.get(a).near ?? -1));
-      items = sorted.map((p, i) => readRow(p, i === 0 && info.get(p).near != null && sorted.length > 2));
+      const sorted = mine.slice().sort((a, b) => (b.info.near ?? -1) - (a.info.near ?? -1));
+      items = sorted.map((e, i) => readRow(e, i === 0 && e.info.near != null && sorted.length > 2));
     } else items = receipt(mine, back);
     list.replaceChildren(...items);
     list.scrollTop = keep;
   }
 
-  const goTo = (p, from) => { jump(p); const line = p.querySelector(':scope > .gl-top'); if (buddy() && line) buddy().fly(from, line); };
+  // Tap a card: its post comes into view. If LinkedIn has unloaded that post's box, the card says so instead.
+  function goTo(e, from) {
+    const p = boxOf(e);
+    if (!p) {
+      from.classList.add('is-gone');
+      from.title = 'LinkedIn has unloaded this post. Scroll back up the feed to find it.';
+      return;
+    }
+    jump(p);
+    const line = p.querySelector(':scope > .gl-top');
+    if (buddy() && line) buddy().fly(from, line);
+  }
   function pressable(node, fn) {
     node.tabIndex = 0;
     node.setAttribute('role', 'button');
@@ -943,13 +1181,13 @@
   }
 
   // An opening or a gig, as a ticket: the verdict, the role and the pay above the perforation; who and one button below.
-  function ticket(p) {
-    const i = info.get(p), gig = i.kind === 'gigs';
-    const t = el('article', 'gl-ticket' + (p.dataset.glSeen ? ' is-seen' : '') + (gig ? ' is-gig' : ''));
+  function ticket(e) {
+    const i = e.info, gig = i.kind === 'gigs', gone = !e.node?.isConnected;
+    const t = el('article', 'gl-ticket' + (e.seen ? ' is-seen' : '') + (gig ? ' is-gig' : '') + (gone ? ' is-gone' : ''));
     const body = el('div', 'gl-tk-body');
     const stamp = el('div', 'gl-tk-stamp gl-tk-' + (gig ? 'gig' : i.level));
     stamp.textContent = gig ? ['Paid project', i.fresh].filter(Boolean).join(' · ')
-      : [VERDICT[i.level], i.seenTimes >= 3 ? 'seen ' + i.seenTimes + ' times' : '', i.image ? 'read from the poster' : ''].filter(Boolean).join(' · ');
+      : [VERDICT[i.level], i.seenTimes >= 3 ? 'seen ' + i.seenTimes + ' times' : '', i.image ? 'read from the poster' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ');
     const row = el('div', 'gl-tk-row');
     row.append(el('div', 'gl-tk-role', i.role || 'An opening'));
     if (i.pay) row.append(el('div', 'gl-tk-pay', i.pay));
@@ -959,32 +1197,32 @@
     if (gig && i.reach) body.append(el('div', 'gl-tk-reach', i.reach));
     const stub = el('div', 'gl-tk-stub');
     stub.append(el('div', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
-    if (!p.dataset.glSeen) stub.firstChild.append(el('span', 'gl-new', 'New'));
+    if (!e.seen) stub.firstChild.append(el('span', 'gl-new', 'New'));
     if (i.href) {
       const a = el('a', 'gl-tk-act', i.word);
-      a.href = i.href; a.target = '_blank'; a.rel = 'noopener';
-      a.onclick = e => { e.stopPropagation(); buddy()?.cheer(a); };
+      a.href = i.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.onclick = ev => { ev.stopPropagation(); buddy()?.cheer(a); };
       stub.append(a);
-    } else stub.append(btn('gl-tk-act is-quiet', 'Go to post', () => goTo(p, t)));
+    } else stub.append(btn('gl-tk-act is-quiet', 'Go to post', () => goTo(e, t)));
     t.append(body, el('div', 'gl-tk-perf'), stub);
-    return pressable(t, () => goTo(p, t));
+    return pressable(t, () => goTo(e, t));
   }
 
   // A post worth reading, as a headline: what it is about, its opening line, who and how long.
-  function readRow(p, best) {
-    const i = info.get(p);
-    const r = el('div', 'gl-read' + (p.dataset.glSeen ? ' is-seen' : ''));
+  function readRow(e, best) {
+    const i = e.info;
+    const r = el('div', 'gl-read' + (e.seen ? ' is-seen' : '') + (e.node?.isConnected ? '' : ' is-gone'));
     r.append(el('div', 'gl-read-about', (best ? 'Best match · ' : '') + (i.topics?.length ? i.topics.join(', ') : 'Specific and to the point')));
     r.append(el('div', 'gl-read-line', i.headline || i.first || ''));
     const mins = minutesOf(i.words);
-    r.append(el('div', 'gl-read-meta', [i.author || 'Someone', i.age, mins > 1 ? mins + ' min read' : '', i.image ? 'read from the image' : ''].filter(Boolean).join(' · ')));
-    return pressable(r, () => goTo(p, r));
+    r.append(el('div', 'gl-read-meta', [i.author || 'Someone', i.age, mins > 1 ? mins + ' min read' : '', i.image ? 'read from the image' : PIC_NOTE[i.pic] || ''].filter(Boolean).join(' · ')));
+    return pressable(r, () => goTo(e, r));
   }
 
   // Noise, as a receipt: the time you got back, each reason with its count. Tap a line to check what is in it.
   function receipt(mine, back) {
     const groups = new Map();
-    for (const p of mine) { const g = info.get(p).group || 'Other'; groups.set(g, (groups.get(g) || []).concat(p)); }
+    for (const e of mine) { const g = e.info.group || 'Other'; groups.set(g, (groups.get(g) || []).concat(e)); }
     const box = el('div', 'gl-receipt');
     const lines = [...groups].sort((a, b) => b[1].length - a[1].length);
     for (const [name, ps] of lines) {
@@ -995,11 +1233,11 @@
       box.append(line);
       if (open) {
         const sub = el('div', 'gl-rc-posts');
-        for (const p of ps) {
-          const i = info.get(p);
+        for (const e of ps) {
+          const i = e.info;
           const r = el('div', 'gl-rc-post');
           r.append(el('div', 'gl-rc-who', i.author || 'Someone'), el('div', 'gl-rc-line2', i.headline || i.first || ''), el('div', 'gl-rc-why', i.reason));
-          sub.append(pressable(r, () => goTo(p, r)));
+          sub.append(pressable(r, () => goTo(e, r)));
         }
         box.append(sub);
       }
@@ -1038,24 +1276,32 @@
 
   function finish() {
     asking = false; state.mode = 'set'; save();
-    feedPosts().forEach(p => { done.delete(p); mark(p); });
-    drawPanel();
+    ledger.clear();   // new words: every post is sorted again
+    feedPosts().forEach(p => done.delete(p));
+    tick();
   }
 
   // ---------- Run ----------
+  const born = Date.now();
+  let tries = 0, retry = 0;
   function tick() {
     if (!window.__glDemo && !/^\/feed/.test(location.pathname)) { panel?.remove(); return; }
     if (!state.mode) asking = true;
     if (!CATS.some(([k]) => k === state.pick)) state.pick = 'apply';
+    waiting = 0;
     if (!asking) feedPosts().forEach(mark);
-    drawPanel();
+    const placed = drawPanel();
     saveJobs();
+    // Nowhere to put the panel yet, or nothing sorted yet: look again shortly, even if the page stays still.
+    clearTimeout(retry);
+    if ((!placed || (!asking && !ledger.size)) && tries < 40) retry = setTimeout(() => { tries++; tick(); }, 1500);
+    else if (placed && ledger.size) tries = 0;
   }
 
   // A read-only hook for checking the rules against a real feed without changing the page.
   if (window.__glProbe) {
     window.__glAPI = { state, feedPosts, postText, assess, classify, describe, relevance, extraFor, ageDays, judge, linksOf, isAd,
-      authorOf, postImage, tidyOcr, sort: (text, post) => classify(text, post ? extraFor(post) : {}) };
+      authorOf, postImage, tidyOcr, meaningInput, safeHref, lookalikes, lru, sort: (text, post) => classify(text, post ? extraFor(post) : {}) };
     return;
   }
 
@@ -1065,12 +1311,16 @@
       if (j) seenJobs = j;
       tick();
       let pending = false;
+      const ours = n => n.nodeType === 1 && n.closest?.('.gl-panel, .gl-top, .gl-buddy-layer') || (n.className && /\bgl-/.test(n.className));
+      // Our own changes don't count. A picture in a post that swaps its address (LinkedIn loads a sharper one) does.
+      const matters = m => m.type === 'attributes'
+        ? m.target.tagName === 'IMG' && !ours(m.target) && !!m.target.closest(SEL.post)
+        : ![...m.addedNodes, ...m.removedNodes].every(ours);
       new MutationObserver(muts => {
-        if (pending) return;
-        if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.closest?.('.gl-panel, .gl-top, .gl-buddy-layer') || (n.className && /\bgl-/.test(n.className))))) return;
+        if (pending || !muts.some(matters)) return;
         pending = true;
         setTimeout(() => { pending = false; tick(); }, 300);
-      }).observe(document.body, { childList: true, subtree: true });
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'srcset'] });
       let fit = 0;
       addEventListener('resize', () => { clearTimeout(fit); fit = setTimeout(() => panel && drawPanel(), 200); });
     });

@@ -19,15 +19,26 @@ const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 let line = Promise.resolve();   // one picture at a time
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target !== 'gl-reader' || msg.type !== 'gl-ocr') return;
+  if (sender.tab || sender.id !== chrome.runtime.id) return;   // only Greenlight's background passes requests here
   line = line.then(() => read(msg.url)).then(reply, e => reply({ error: String(e?.message || e) }));
   return true;
 });
 
+// The reader opens LinkedIn's pictures and nothing else, and refuses anything too big to be a post picture.
+const MAX_BYTES = 15 * 1024 * 1024;
+function linkedInPicture(u) {
+  try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'media.licdn.com'; } catch (e) { return false; }
+}
 async function read(url) {
+  if (!linkedInPicture(url)) throw new Error('not a LinkedIn picture');
   const t0 = performance.now();
   const res = await fetch(url, { credentials: 'omit' });
   if (!res.ok) throw new Error('picture did not load (' + res.status + ')');
+  if (!linkedInPicture(res.url)) throw new Error('picture moved off LinkedIn');
+  if (!/^image\//.test(res.headers.get('content-type') || '')) throw new Error('not a picture');
+  if (+(res.headers.get('content-length') || 0) > MAX_BYTES) throw new Error('picture too big');
   const pic = await res.blob();
+  if (pic.size > MAX_BYTES) throw new Error('picture too big');
   const t1 = performance.now();
   const w = await within(reader(), 20000).catch(e => { worker = null; throw e; });
   const t2 = performance.now();

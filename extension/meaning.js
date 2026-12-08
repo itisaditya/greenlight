@@ -26,6 +26,7 @@ const closeness = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s +=
 let line = Promise.resolve();   // one batch at a time
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.target !== 'gl-reader' || msg.type !== 'gl-meaning') return;
+  if (sender.tab || sender.id !== chrome.runtime.id) return;   // only Greenlight's background passes requests here
   line = line.then(async () => {
     const t0 = performance.now();
     // Each of your words gets its own fingerprint. A post counts as close when it is close to any one of them:
@@ -35,6 +36,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       const prints = [];
       for (const w of words) prints.push(await fingerprint(w));
       fingerprints.set(msg.want, prints);
+      // Words you no longer use are forgotten: keep the last few sets only.
+      while (fingerprints.size > 3) fingerprints.delete(fingerprints.keys().next().value);
     }
     const mine = fingerprints.get(msg.want);
     const t1 = performance.now();

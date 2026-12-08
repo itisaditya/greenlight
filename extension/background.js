@@ -19,8 +19,15 @@ async function ask(msg, tries = 5) {
     return ask(msg, tries - 1);
   }
 }
+// Only Greenlight's own LinkedIn tab may ask, and only for a LinkedIn picture or a short list of texts.
+const linkedInPicture = u => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname === 'media.licdn.com'; } catch (e) { return false; } };
+const fair = msg => msg.type === 'gl-ocr' ? typeof msg.url === 'string' && linkedInPicture(msg.url)
+  : typeof msg.want === 'string' && msg.want.length <= 4000 && Array.isArray(msg.texts) && msg.texts.length <= 12 &&
+    msg.texts.every(t => typeof t === 'string' && t.length <= 2000);
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'gl-ocr' && msg?.type !== 'gl-meaning') return;
+  if (msg.target || sender.id !== chrome.runtime.id) return;   // meant for the reader page, or not from Greenlight
+  if (!fair(msg)) { reply({ error: 'refused: not a LinkedIn picture or a fair request' }); return; }
   ensureReader()
     .then(() => ask(msg))
     .then(reply, e => reply({ error: String(e?.message || e) }));

@@ -1,4 +1,4 @@
-/* Greenlight for LinkedIn, v0.12. A panel in the right column with four tabs, and one line on every post saying why. */
+/* Greenlight for LinkedIn, v0.16. A panel in the right column with four tabs, and one line on every post saying why. */
 .gl-panel, .gl-top { font-family: inherit; -webkit-font-smoothing: antialiased; }
 
 /* ---------- The panel ---------- */
@@ -49,6 +49,10 @@
 /* The finish line */
 .gl-done { display: none; margin: 10px 12px 0; padding: 10px 12px; border-radius: 10px; background: #eaf6ef; color: #17603c; font-size: 13px; line-height: 1.4; font-weight: 600; }
 .gl-done.is-on { display: block; }
+.gl-done.is-busy { display: block; background: none; color: #767676; font-weight: 500; padding: 6px 6px 0; }
+.gl-done-more { display: block; font-weight: 500; color: #3f7a5a; margin-top: 2px; }
+/* A post LinkedIn has unloaded from the page: its card stays, dimmed */
+.gl-ticket.is-gone, .gl-read.is-gone { opacity: .6; }
 
 .gl-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 0 2px; }
 .gl-empty { padding: 14px 18px; font-size: 13px; line-height: 1.4; color: #5e5e5e; }
