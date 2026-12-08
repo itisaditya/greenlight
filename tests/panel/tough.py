@@ -69,6 +69,23 @@ async def main():
         done = await pg.evaluate("document.querySelector('.gl-done').classList.contains('is-on') ? document.querySelector('.gl-done').textContent : ''")
         check(bool(done), 'caught up: ' + done)
         await pg.screenshot(path=os.path.join(tempfile.gettempdir(), f'gl_done_{W}.png'), clip=await pg.evaluate("(()=>{const r=document.querySelector('.gl-panel').getBoundingClientRect();return {x:r.x-8,y:Math.max(0,r.y-8),width:r.width+16,height:Math.min(r.height+16,800)}})()"))
+        # LinkedIn can throw away post boxes and build new ones: counts, "seen" and "caught up" must not change
+        before = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('.gl-ph')].map(b=>[b.dataset.cat,b.textContent]))")
+        await pg.evaluate("""()=>{const L=document.getElementById('L'); window.__gone=[...L.children].slice(0,6); __gone.forEach(n=>n.remove())}""")
+        await pg.wait_for_timeout(900)
+        after_rm = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('.gl-ph')].map(b=>[b.dataset.cat,b.textContent]))")
+        check(after_rm==before, f'boxes removed: counts unchanged {after_rm}')
+        check(await pg.evaluate("document.querySelector('.gl-done').classList.contains('is-on')"), 'boxes removed: still caught up')
+        await pg.evaluate("""()=>{const L=document.getElementById('L'); for(const n of __gone.reverse()){const c=n.cloneNode(true); c.querySelectorAll('.gl-top').forEach(x=>x.remove());
+            for(const k of Object.keys(c.dataset)) if(k.startsWith('gl')) delete c.dataset[k]; L.prepend(c);} }""")
+        await pg.wait_for_timeout(2500)
+        after_add = await pg.evaluate("Object.fromEntries([...document.querySelectorAll('.gl-ph')].map(b=>[b.dataset.cat,b.textContent]))")
+        check(after_add==before, f'boxes rebuilt: no double counting {after_add}')
+        rebuilt_seen = await pg.evaluate("[...document.getElementById('L').children].slice(0,6).filter(p=>p.dataset.glCat&&p.dataset.glCat!=='noise'&&p.dataset.glCat!=='ad').map(p=>!!p.dataset.glSeen)")
+        check(all(rebuilt_seen), f'boxes rebuilt: still marked seen ({sum(rebuilt_seen)}/{len(rebuilt_seen)})')
+        check(await pg.evaluate("document.querySelector('.gl-done').classList.contains('is-on')"), 'boxes rebuilt: still caught up')
+        self_links = await pg.evaluate("[...document.querySelectorAll('a.gl-apply, a.gl-tk-act')].filter(a => !a.getAttribute('href') || a.href.startsWith(location.origin + '/feed')).length")
+        check(self_links == 0, f'every Apply button goes somewhere real ({self_links} point back at the feed)')
         layout = await pg.evaluate("""(()=>{const p=document.querySelector('.gl-panel').getBoundingClientRect(); const ad=document.querySelector('.adx'); const a=ad.getBoundingClientRect(); const over=!(p.bottom<=a.top||a.bottom<=p.top||p.right<=a.left||a.right<=p.left) && getComputedStyle(ad).display!=='none';
           return {inline:document.querySelector('.gl-panel').classList.contains('gl-inline'), over, unpinned:document.querySelectorAll('.gl-unpinned').length}})()""")
         print('layout', layout)
