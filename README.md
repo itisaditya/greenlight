@@ -13,20 +13,25 @@ Each post gets one line that says why it's in its bucket, e.g. `Noise · other r
 `Bait · wants you to comment instead of applying`.
 
 A panel in LinkedIn's right column stays on screen while you scroll and answers one question: *is anything here worth
-my time?* One big number, then four phrases you can tap: `3 to apply · 2 gigs · 5 worth reading · 14 skipped`.
-- **Openings and gigs are tickets:** the verdict, the role and the pay; who posted and one button. Gigs also say what
-  they need, how long or how much, how fresh ("5h ago · early") and how to answer.
-- **Worth reading is a list of headlines,** best match first.
-- **Skipped is a receipt:** the minutes you got back and each reason with its count. Tap a line to check it.
-- **Caught up, as far as it can know:** Greenlight only sees the posts LinkedIn has loaded. Once every post worth your
-  time among them has been on your screen, it says *"You're caught up on the 26 posts loaded so far"*. LinkedIn loads
-  more as you scroll, and Greenlight keeps sorting. While a picture or the meaning check is still working, it says
-  *"Sorting 3 more…"* instead.
+my time?* It uses icons where it used to use sentences:
+- **Three tabs, an icon and a count each:** Apply, Gigs, Read. What was skipped is one line at the bottom
+  (`14 skipped · 3 min back`); tap it for the receipt.
+- **Openings and gigs are tickets:** a coloured light for the verdict (green ✓ real, amber ! check first), the role,
+  then the pay, place and experience as small icons. A ghost marks a job posted again and again; a warning says it in
+  two words ("personal email"). One round button applies, emails your CV or takes you to the post. Tap the ticket for
+  the full sentences.
+- **Worth reading is a list of headlines,** best match first (★), with its topic and minutes to read.
+- **Skipped is a receipt:** the minutes you got back and each reason with its icon and count. Tap a line to check it.
+- **A blue dot** marks what you haven't seen. **A ring** fills as you see the posts worth your time; full, it says
+  *Caught up · 26 loaded*. Greenlight only sees the posts LinkedIn has loaded, so that's all it claims; LinkedIn loads
+  more as you scroll and Greenlight keeps sorting. While a picture or the meaning check is still working, the ring
+  becomes *"Sorting 3 more…"*.
+- The sliders icon shows your words, with **Edit**.
 
 Tap anything and the feed jumps to that post. The feed itself is never folded or hidden. If LinkedIn has unloaded a
 post from the page, its card stays (dimmed) and still counts.
 
-**Version:** 0.16 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
+**Version:** 0.17 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
 
 ## Why
 LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
@@ -124,10 +129,11 @@ IDEAS.md           parked ideas (Reels, Shorts, "reset my algorithm")
 `firefox/` and `build-firefox.sh` are left over from the multi-site v0.5 build and aren't maintained.
 
 ## History
-Every version (v0.5 → v0.16) is a commit; its message says what changed and why.
+Every version (v0.5 → v0.17) is a commit; its message says what changed and why.
 v0.5 tried to judge every site; v0.7 cut to LinkedIn only; v0.10 replaced labels with four buckets;
 v0.12 moved the buckets into a side panel and stopped folding the feed; v0.13 added the meaning check;
 v0.14 the buddy; v0.15 redesigned the panel around one answer; v0.16 fixed what an outside code review found
-(an over-eager "caught up", caches that never forgot, a model that gave up for good) and hardened links and pictures.
+(an over-eager "caught up", caches that never forgot, a model that gave up for good) and hardened links and pictures;
+v0.17 swapped most of the panel's words for icons (three tabs, a ring, one line for what was skipped).
 
 Built with Claude Code by Aditya Mishra.

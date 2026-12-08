@@ -2,11 +2,13 @@
 
 A Chrome extension (Manifest V3) for job seekers. It reads the LinkedIn feed in the browser and sorts every post into
 four buckets: Apply, Gigs, Worth reading, Noise. Every post gets one line saying why. A panel in LinkedIn's right column
-stays on screen while you scroll and answers one question: is anything here worth my time? One big number, four phrases
-(3 to apply · 2 gigs · 5 worth reading · 14 skipped), and below them: openings and gigs as tickets, worth reading as
-headlines (best match first), skipped as a receipt (minutes back, reasons with counts). Tap anything to jump to the post.
-Once every worthwhile post among those loaded so far has been on screen, it says "You're caught up on the N posts loaded
-so far" (never that the feed has ended: it can't know). The feed itself is never folded or hidden.
+stays on screen while you scroll and answers one question: is anything here worth my time? Icons over words (v0.17):
+three tabs (icon, count, one word: Apply, Gigs, Read), a ring of what you've seen, the list, and one line at the bottom
+for what was skipped (tap it for the receipt). Openings and gigs are tickets: a coloured light for the verdict, the role,
+facts as icon chips, one round button; tap a ticket for the full sentences. Worth reading is headlines (best match
+first), skipped is a receipt (minutes back, reasons with icons and counts). A blue dot marks unseen posts. When every
+worthwhile post among those loaded so far has been on screen, the ring says "Caught up · N loaded"
+(never that the feed has ended: it can't know). The feed itself is never folded or hidden.
 
 ## Owner
 Builds with Claude Code, no programming background. Explain the *why* behind changes (Feynman style), briefly.
