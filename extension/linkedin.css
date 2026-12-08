@@ -1,71 +1,95 @@
-/* Greenlight for LinkedIn, v0.11. Native to LinkedIn: four buckets you can tap, and one line on every post saying why. */
-.gl-bar, .gl-top, .gl-fold, .gl-tail { font-family: inherit; -webkit-font-smoothing: antialiased; }
+/* Greenlight for LinkedIn, v0.12. A panel in the right column with four tabs, and one line on every post saying why. */
+.gl-panel, .gl-top { font-family: inherit; -webkit-font-smoothing: antialiased; }
 
-/* ---------- The bar ---------- */
-.gl-bar {
-  position: sticky; top: 8px; z-index: 6;
-  background: rgba(255,255,255,.96); backdrop-filter: saturate(1.4) blur(8px); -webkit-backdrop-filter: saturate(1.4) blur(8px);
-  border-radius: 12px; margin: 0 0 10px; padding: 12px 14px 10px;
-  box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 6px 18px -10px rgba(0,0,0,.25);
+/* ---------- The panel ---------- */
+.gl-panel {
+  position: sticky; top: 12px; z-index: 5; box-sizing: border-box;
+  display: flex; flex-direction: column; margin: 0 0 8px; overflow: hidden;
+  background: #fff; border-radius: 10px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 6px 18px -12px rgba(0,0,0,.25);
   font-size: 14px; color: rgba(0,0,0,.9);
 }
-.gl-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gl-panel.gl-inline { top: 8px; margin: 0 0 10px; }
+.gl-unpinned { position: static !important; }
+.gl-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 14px 0; }
 .gl-brand { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; letter-spacing: -.01em; }
-.gl-mark {
-  width: 16px; height: 16px; border-radius: 5px; background: #10241a; position: relative; flex: none;
-}
+.gl-mark { width: 16px; height: 16px; border-radius: 5px; background: #10241a; position: relative; flex: none; }
 .gl-mark::after {
   content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #34c472;
   box-shadow: 0 0 6px 1px rgba(52,196,114,.55);
 }
 .gl-for { color: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-.gl-change, .gl-all, .gl-fold-open {
+.gl-change {
   all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: rgba(0,0,0,.6);
   padding: 4px 8px; border-radius: 6px; white-space: nowrap;
 }
-.gl-change:hover, .gl-all:hover, .gl-fold-open:hover { background: rgba(0,0,0,.06); color: rgba(0,0,0,.9); }
+.gl-change:hover { background: rgba(0,0,0,.06); color: rgba(0,0,0,.9); }
 
-/* Chips: the whole product in one row */
-.gl-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
-.gl-chip {
+/* Tabs: two by two, each with its count */
+.gl-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 14px 12px; border-bottom: 1px solid rgba(0,0,0,.08); }
+.gl-tab {
   all: unset; box-sizing: border-box; cursor: pointer; user-select: none;
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 8px 10px; border-radius: 10px; background: #f4f2ee;
   font-size: 13px; font-weight: 600; color: rgba(0,0,0,.8);
   transition: background .15s, color .15s, transform .15s;
 }
-.gl-chip:hover { background: #ebe8e2; }
-.gl-chip:active { transform: scale(.97); }
-.gl-c-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-tab:hover { background: #ebe8e2; }
+.gl-tab:active { transform: scale(.97); }
+.gl-tab:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 1px; }
+.gl-t-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gl-n {
   min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff;
 }
-.gl-c-apply .gl-n { background: #1f7a4d; }
-.gl-c-gigs  .gl-n { background: #2b59c3; }
-.gl-c-read  .gl-n { background: #b26a00; }
-.gl-c-noise .gl-n { background: #8c8c8c; }
-.gl-chip.gl-zero .gl-n { background: transparent; color: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-.gl-chip.is-on { color: #fff; }
-.gl-c-apply.is-on { background: #1f7a4d; }
-.gl-c-gigs.is-on  { background: #2b59c3; }
-.gl-c-read.is-on  { background: #b26a00; }
-.gl-c-noise.is-on { background: #5f5f5f; }
-.gl-chip.is-on .gl-n { background: rgba(255,255,255,.25); color: #fff; box-shadow: none; }
+.gl-t-apply .gl-n { background: #1f7a4d; }
+.gl-t-gigs  .gl-n { background: #2b59c3; }
+.gl-t-read  .gl-n { background: #b26a00; }
+.gl-t-noise .gl-n { background: #8c8c8c; }
+.gl-tab.gl-zero .gl-n { background: transparent; color: rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.gl-tab.is-on { color: #fff; }
+.gl-t-apply.is-on { background: #1f7a4d; }
+.gl-t-gigs.is-on  { background: #2b59c3; }
+.gl-t-read.is-on  { background: #b26a00; }
+.gl-t-noise.is-on { background: #5f5f5f; }
+.gl-tab.is-on .gl-n { background: rgba(255,255,255,.25); color: #fff; box-shadow: none; }
 .gl-bump .gl-n { animation: gl-bump .35s ease-out; }
 @keyframes gl-bump { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
-.gl-foot { display: flex; align-items: center; gap: 8px; min-height: 0; }
-.gl-foot:not(:empty) { margin-top: 6px; }
-.gl-empty { flex: 1; font-size: 13px; color: rgba(0,0,0,.5); }
-.gl-empty:empty { display: none; }
-.gl-all { margin-left: auto; }
+
+/* Cards: who, what, why */
+.gl-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gl-card { padding: 10px 14px 11px; border-bottom: 1px solid rgba(0,0,0,.06); cursor: pointer; outline: none; }
+.gl-card:last-child { border-bottom: 0; }
+.gl-card:hover { background: #f7f6f3; }
+.gl-card:focus-visible { box-shadow: inset 0 0 0 2px #1f7a4d; }
+.gl-card-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gl-card-who { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gl-card-apply {
+  flex: none; font-size: 12px; font-weight: 700; text-decoration: none !important; white-space: nowrap;
+  color: #fff !important; background: #1f7a4d; padding: 2px 10px; border-radius: 999px;
+}
+.gl-card-apply:hover { background: #17603c; }
+.gl-card-text {
+  margin-top: 2px; font-size: 13px; line-height: 1.38; color: rgba(0,0,0,.75);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.gl-card-why { margin-top: 3px; font-size: 12px; line-height: 1.35; color: rgba(0,0,0,.5); }
+.gl-w-real { color: #1f7a4d; }
+.gl-w-check { color: #7a5200; }
+.gl-w-fake, .gl-w-scam, .gl-w-bait { color: #b42318; }
+.gl-w-read { color: #8a5300; }
+.gl-empty { padding: 18px 14px; font-size: 13px; line-height: 1.4; color: rgba(0,0,0,.5); }
+
+/* A post you jumped to lights up for a moment */
+.gl-flash { outline: 3px solid transparent; outline-offset: 2px; animation: gl-flash 1.8s ease-out; }
+@keyframes gl-flash { 0%, 35% { outline-color: #34c472; } 100% { outline-color: rgba(52,196,114,0); } }
 
 /* Setup */
-.gl-ask-q { font-size: 17px; font-weight: 700; letter-spacing: -.01em; margin: 12px 0 8px; }
-.gl-field { display: flex; gap: 8px; }
+.gl-ask { padding: 4px 14px 14px; }
+.gl-ask-q { font-size: 17px; font-weight: 700; letter-spacing: -.01em; margin: 10px 0 8px; }
+.gl-field { display: flex; flex-wrap: wrap; gap: 8px; }
 .gl-field input {
-  flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 8px;
+  flex: 1 1 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 8px;
   border: 1px solid rgba(0,0,0,.25); color: rgba(0,0,0,.9); background: #fff;
 }
 .gl-field input:focus { outline: none; border-color: #1f7a4d; box-shadow: 0 0 0 1px #1f7a4d; }
@@ -74,22 +98,7 @@
   background: #1f7a4d; color: #fff; white-space: nowrap;
 }
 .gl-go:hover { background: #17603c; }
-.gl-alt-note { font-size: 13px; color: rgba(0,0,0,.5); margin-top: 8px; }
-
-/* ---------- Folded posts (outside the chosen bucket): one slim row each, never hidden outright ---------- */
-.gl-folded > *:not(.gl-fold) { display: none !important; }
-.gl-fold { display: flex; align-items: center; gap: 8px; padding: 9px 16px; font-size: 13px; color: rgba(0,0,0,.55); }
-.gl-fold-cat { font-weight: 700; white-space: nowrap; }
-.gl-fold-cat::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
-.gl-fc-apply { color: #1f7a4d; }
-.gl-fc-gigs { color: #2b59c3; }
-.gl-fc-read { color: #b26a00; }
-.gl-fc-noise { color: #6b6b6b; }
-.gl-fold-why { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gl-fold-open { margin-left: auto; }
-
-/* Room to keep scrolling while one bucket is showing */
-.gl-tail { min-height: 75vh; padding: 18px 16px; text-align: center; font-size: 13px; color: rgba(0,0,0,.45); }
+.gl-alt-note { font-size: 13px; color: rgba(0,0,0,.5); margin-top: 8px; line-height: 1.4; }
 
 /* ---------- On a post ---------- */
 .gl-top { padding: 12px 16px 0; font-size: 13px; line-height: 1.4; }
@@ -117,7 +126,3 @@
 .gl-l-read .gl-l-name { color: #b26a00; }
 .gl-l-noise .gl-l-name { color: #6b6b6b; }
 .gl-l-bait .gl-l-name, .gl-l-bait .gl-l-why { color: #b42318; }
-
-@media (max-width: 560px) {
-  .gl-chips { grid-template-columns: repeat(2, 1fr); }
-}

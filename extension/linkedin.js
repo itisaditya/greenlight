@@ -1,5 +1,6 @@
-// Greenlight for LinkedIn, v0.11.
+// Greenlight for LinkedIn, v0.12.
 // Sorts your feed into Apply, Gigs, Worth reading and Noise, and gives every post one line that says why.
+// A panel in the right column lists each bucket as cards; tap a card to jump to its post.
 // Reads feed posts only. Runs entirely in your browser. No account, no AI key, nothing leaves the page.
 (function () {
   if (window.__glLinkedIn) return;
@@ -13,6 +14,9 @@
     text: '[data-testid="expandable-text-box"], .update-components-text, .feed-shared-text',
     actions: 'button[aria-label*="React" i], button[aria-label*="Like" i]',
     outside: 'aside, header, nav, [role="dialog"]',
+    rail: 'aside',                                    // LinkedIn's columns; the panel goes in the right-hand one
+    author: 'a[href*="/in/"], a[href*="/company/"], a[href*="/school/"], a[href*="/showcase/"]',
+    image: 'img',
   };
   const AD_LABEL = /^Promoted( by .+)?$/;   // the small label LinkedIn puts on paid posts
   const JOB_CARD = /^\/jobs\/view\//;       // a LinkedIn job card attached to a post
@@ -30,7 +34,7 @@
   };
   const KEY = 'glLinkedIn9', JOBS = 'glJobsSeen9';
 
-  let state = { mode: null, want: '', pick: null, learned: {} }; // pick: which bucket the feed shows
+  let state = { mode: null, want: '', pick: 'apply', learned: {} }; // pick: which tab the panel shows
   let seenJobs = {};                                    // job fingerprint -> { first: ms, days: ['YYYY-MM-DD'] }
   let asking = false;
   const save = () => store.set(KEY, state);
@@ -246,7 +250,7 @@
     const applyWord = realLink ? 'Apply' : extra.jobLink ? 'View job' : 'Email CV';
     // Ways to apply that are not a link or an email in the text
     const inComments = /\b(apply |job )?links? (is |are |'?s )?(in|below in) (the )?(first )?comments?\b|\blink in (the )?comments?\b|\bcheck (the )?(first )?comments? for (the )?(link|details)\b/i.test(t);
-    const careersPage = /\b(job|req(uisition)?|position) ?(id|code)\b|\b(apply|available) (on|through|via|at) (our|the|their|its) (website|careers?( page| site| portal)?|portal)\b|\bcareers? (page|site|portal)\b/i.test(t);
+    const careersPage = /\b(job|req(uisition)?|position) ?(id|code)\b|\b(apply|available) (on|through|via|at) (our|the|their|its) (website|careers?( page| site| portal)?|portal)\b|\bcareers? (page|site|portal)\b|\bapply\b.{0,25}\b(careers?\.)?[\w-]+\.(com|io|in|co|ai|org|net|tech|app)\b/i.test(t);
     const contact = /\b(send|share|drop|mail|email) (me |us )?(your )?(updated )?(cv|resume|profile|portfolio)s?\b(?! (in|below) (the )?comments?)|\breach out (to me|directly)?\b|\bconnect with me\b|\bi ?('ll|will|can) refer\b|\b(dm|inbox|message) me\b|\bdm (us|me) (with|your)\b|\blet'?s talk\b/i.test(t);
     const canApply = !!(realLink || realMail || extra.jobLink || inComments || careersPage);
     const canAct = canApply || contact || mails.length > 0;
@@ -285,7 +289,7 @@
     const nodes = post.querySelectorAll('span, time, p, a, div');
     for (let i = 0; i < nodes.length && i < 400; i++) {
       const el = nodes[i];
-      if (el.closest(SEL.text + ', .gl-top, .gl-fold')) continue;
+      if (el.closest(SEL.text + ', .gl-top')) continue;
       if (el.childElementCount > 2) continue;
       const t = (el.textContent || '').trim();
       if (!t || t.length > 40) continue;
@@ -320,7 +324,7 @@
     });
     return { mails, urls, jobLink };
   }
-  // Paid posts are left exactly as LinkedIn shows them: no label, not counted, never folded.
+  // Paid posts are left exactly as LinkedIn shows them: no label, not counted, not listed.
   function isAd(post) {
     const nodes = post.querySelectorAll('span, p, div, a');
     for (let i = 0; i < nodes.length && i < 300; i++) {
@@ -482,6 +486,8 @@
 
   const VERDICT = { real: 'Real opening', check: 'Check first', fake: 'Bait', scam: 'Scam signs' };
   const done = new WeakMap();
+  const info = new WeakMap();   // post -> what its card in the panel shows
+  let nextId = 1;
 
   // The words of a post's line, as plain parts. Openings in Apply and Gigs get the fuller verdict below instead.
   function describe(r) {
@@ -496,16 +502,84 @@
   }
 
   // One line per post: what bucket it is in, and why.
-  function line(kind, name, why) {
+  function line(kind, name, why, fromImage) {
     const row = el('div', 'gl-line gl-l-' + kind);
     row.append(el('span', 'gl-l-name', name));
     if (why) row.append(el('span', 'gl-l-why', why));
+    if (fromImage) row.append(el('span', 'gl-l-why gl-l-img', 'read from the image'));
     return row;
   }
 
+  // ---------- Reading the words in a picture ----------
+  // Some posts are only a poster ("We're hiring" on an image). For a post with almost no words and one big picture,
+  // Tesseract reads the picture. It runs in Chrome's offscreen page, inside a worker, so LinkedIn's tab never waits
+  // for it. One picture at a time; each is read once.
+  const FEW_WORDS = 15;
+  const words = t => count1(t || '', /[\p{L}\p{N}]{2,}/gu);
+  const ocr = { got: new Map(), wait: [], busy: false, n: 0, ms: 0, max: 0, init: 0, fail: 0 };
+  const imgKey = u => u.split('?')[0];
+  function postImage(post) {
+    for (const img of post.querySelectorAll(SEL.image)) {
+      if (img.closest(SEL.text + ', .gl-top')) continue;
+      const src = img.currentSrc || img.src || '';
+      if (!/^https:\/\/media\.licdn\.com\//.test(src) || /profile-|company-logo|school-logo/.test(src)) continue;
+      if (img.getBoundingClientRect().width < 300 && img.naturalWidth < 300) continue;
+      return src;
+    }
+    return null;
+  }
+  // Tesseract's raw output, cut down to the lines that look like words.
+  const tidyOcr = s => s.split('\n').map(l => l.replace(/\s+/g, ' ').trim())
+    .filter(l => l.length >= 3 && count1(l, /\p{L}/gu) / l.length > 0.6).join('\n');
+  // The words in a picture: text once read, '' when there is nothing useful, null while it is being read.
+  function readImage(src) {
+    const k = imgKey(src);
+    if (ocr.got.has(k)) return ocr.got.get(k);
+    if (!globalThis.chrome?.runtime?.id) { ocr.got.set(k, ''); return ''; }   // the demo page has no reader
+    ocr.got.set(k, null);
+    ocr.wait.push(src);
+    pump();
+    return null;
+  }
+  function pump() {
+    if (ocr.busy || !ocr.wait.length) return;
+    ocr.busy = true;
+    const src = ocr.wait.shift();
+    const end = (r) => {
+      const text = r && !r.error && r.conf >= 45 ? tidyOcr(r.text || '') : '';
+      ocr.got.set(imgKey(src), words(text) >= 4 ? text : '');
+      if (r?.ms) { ocr.n++; ocr.ms += r.ms.ocr; ocr.max = Math.max(ocr.max, r.ms.ocr); ocr.init = Math.max(ocr.init, r.ms.init); }
+      else ocr.fail++;
+      const avg = ocr.n ? Math.round(ocr.ms / ocr.n) : 0;
+      document.documentElement.dataset.glOcr = JSON.stringify({ read: ocr.n, failed: ocr.fail, avgMs: avg, maxMs: ocr.max, startMs: ocr.init, waiting: ocr.wait.length });
+      console.info('[Greenlight] picture', r?.error ? 'failed: ' + r.error : (r.ms.ocr + ' ms, confidence ' + r.conf + ', ' + words(text) + ' words'));
+      ocr.busy = false;
+      tick();
+      pump();
+    };
+    let over = false;
+    const finish = r => { if (!over) { over = true; clearTimeout(late); end(r); } };
+    const late = setTimeout(() => finish({ error: 'no answer from the reader' }), 45000);
+    try { chrome.runtime.sendMessage({ type: 'gl-ocr', url: src }).then(finish, e => finish({ error: String(e?.message || e) })); }
+    catch (e) { finish({ error: String(e?.message || e) }); }   // the extension was reloaded under this tab
+  }
+
+  // Who wrote it: the last name link before the post's words ("Ananya likes this" comes first, the author after).
+  function authorOf(post) {
+    const box = post.querySelector(SEL.text);
+    const links = [...post.querySelectorAll(SEL.author)].filter(a => !a.closest(SEL.text + ', .gl-top') && (a.innerText || '').trim());
+    const before = box ? links.filter(a => a.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
+    const a = before[before.length - 1] || links.find(a => /•/.test(a.innerText)) || links[0];
+    return a ? a.innerText.trim().split('\n')[0].replace(/\s*•.*$/, '').trim().slice(0, 40) : '';
+  }
+  const firstLine = t => ((t || '').split('\n').map(s => s.trim()).find(s => words(s) >= 2) || '').slice(0, 160);
+
   function mark(post) {
-    const text = postText(post);
-    if (!text) return;   // nothing to read (an image on its own, a LinkedIn module): left as it is
+    const raw = postText(post);
+    const src = words(raw) < FEW_WORDS && !isAd(post) ? postImage(post) : null;
+    const seen = src ? readImage(src) : '';
+    const text = seen ? (raw + '\n' + seen).trim() : raw;
+    if (!text) return;   // nothing to read yet: a picture still being read, or a LinkedIn module
     const sig = text + '|' + state.want + '|' + post.querySelectorAll('a[href]').length;
     if (done.get(post) === sig) return;
     const first = !done.has(post);
@@ -514,8 +588,10 @@
     const r = classify(text, extraFor(post));
     post.dataset.glCat = r.cat;
     post.dataset.glWhy = r.why || '';
+    if (!post.dataset.glId) post.dataset.glId = nextId++;
     if (!r.show) return;
 
+    const card = { author: authorOf(post), first: firstLine(raw) || firstLine(seen), image: !!seen };
     const top = el('div', 'gl-top');
     if (r.show === 'job') {
       const a = r.a, d = a.d;
@@ -526,6 +602,7 @@
         const link = el('a', 'gl-apply', a.applyWord);
         link.href = a.applyHref; link.target = '_blank'; link.rel = 'noopener';
         head.append(link);
+        card.href = a.applyHref; card.word = a.applyWord;
       }
       top.append(head);
       const parts = [d.role, d.place, d.pay, d.exp].filter(Boolean);
@@ -538,110 +615,66 @@
       const mem = seenJobs[post.dataset.glFp];
       if (mem && mem.days.length >= 3) notes.push('seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + ' (repeat posts can mean a ghost job)');
       else if (mem && mem.days.length === 2) notes.push('seen before, on ' + shortDate(mem.first));
+      if (seen) notes.push('read from the image');
       if (notes.length) top.append(el('div', 'gl-notes gl-n-' + a.level, cap(notes.slice(0, 3).join(' · '))));
+      card.why = [VERDICT[a.level], d.role, d.place, d.pay].filter(Boolean).join(' · ');
+      card.tone = a.level;
     } else {
       const d = describe(r);
-      top.append(line(d.kind, d.name, d.why));
+      top.append(line(d.kind, d.name, d.why, !!seen));
+      card.why = (d.kind === 'bait' ? d.name + ' · ' : '') + (d.why || '');
+      card.tone = d.kind;
     }
+    if (seen) card.why += ' · read from the image';
+    info.set(post, card);
     post.prepend(top);
   }
 
-  // A folded post keeps its place as one slim row, so LinkedIn sees the feed grow and keeps loading.
-  function foldRow(p) {
-    const cat = p.dataset.glCat;
-    const row = el('div', 'gl-fold');
-    row.dataset.key = cat + '|' + p.dataset.glWhy;
-    row.append(el('span', 'gl-fold-cat gl-fc-' + cat, NAME[cat]));
-    row.append(el('span', 'gl-fold-why', p.dataset.glWhy || ''));
-    row.append(btn('gl-fold-open', 'Show', () => { p.dataset.glOpened = '1'; group(); }));
-    return row;
-  }
-
-  function group() {
-    const posts = feedPosts();
-    const pick = state.pick;
-    posts.forEach(p => {
-      const cat = p.dataset.glCat;
-      const out = !!(pick && cat && cat !== 'ad' && cat !== pick && !p.dataset.glOpened);
-      const row = p.querySelector(':scope > .gl-fold');
-      if (out) {
-        if (!row || row.dataset.key !== cat + '|' + p.dataset.glWhy) { row?.remove(); p.prepend(foldRow(p)); }
-        p.classList.add('gl-folded');
-      } else {
-        row?.remove();
-        p.classList.remove('gl-folded');
-      }
+  // ---------- The panel: four tabs in LinkedIn's right column. It stays on screen while you scroll. ----------
+  let panel, listKey = null, last = {};
+  // The right column is whichever column sits right of the middle of the window. Its class names change; its place doesn't.
+  function railOf() {
+    let best = null;
+    document.querySelectorAll(SEL.rail).forEach(a => {
+      const r = a.getBoundingClientRect();
+      if (r.width >= 220 && r.left > innerWidth / 2 && (!best || r.left > best.r.left)) best = { a, r };
     });
-    tail(posts);
-    count();
-    saveJobs();
+    return best?.a || null;
   }
-
-  // While one bucket is showing, keep a screen of room under the last post, so there is always somewhere to scroll.
-  let tailSeen = null, lastNudge = 0;
-  function tail(posts) {
-    let t = document.querySelector('.gl-tail');
-    if (!state.pick || asking || !posts.length) { if (t) { tailSeen?.unobserve(t); t.remove(); } return; }
-    if (!t) {
-      t = el('div', 'gl-tail');
-      t.append(el('div', 'gl-tail-note', 'Scroll for more. New posts are sorted as they load.'));
-      if ('IntersectionObserver' in window) {
-        tailSeen = tailSeen || new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) nudge(); });
-        tailSeen.observe(t);
-      }
+  function placePanel() {
+    if (!panel) panel = el('section', 'gl-panel');
+    const rail = railOf();
+    if (rail) {
+      panel.classList.remove('gl-inline');
+      if (rail.firstElementChild !== panel) rail.prepend(panel);
+      unpin(rail);
+    } else {
+      // A narrow window has no right column: the panel sits on top of the feed instead.
+      const first = feedPosts()[0];
+      if (!first?.parentElement) return false;
+      panel.classList.add('gl-inline');
+      if (panel.nextElementSibling !== first) first.parentElement.insertBefore(panel, first);
     }
-    const last = posts[posts.length - 1];
-    if (last.nextElementSibling !== t) last.after(t);
-    nudge();
+    fitPanel();
+    return true;
   }
-  // LinkedIn loads more posts when the end of the feed comes into view. Folded rows are short, so after a load the end
-  // can stay in view and LinkedIn waits for it to leave and come back. While you are at the end with a bucket picked,
-  // this pushes the end out of view for a moment and brings it back, which is what scrolling would do. It never
-  // scrolls the page, and it stops as soon as the end is off screen.
-  function nudge() {
-    const t = document.querySelector('.gl-tail');
-    if (!t || !state.pick || asking || Date.now() - lastNudge < 1500) return;
-    const r = t.getBoundingClientRect();
-    if (!r.height || r.top > innerHeight || r.bottom < 0) return;
-    lastNudge = Date.now();
-    t.style.height = '9000px';
-    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { t.style.height = ''; }, 80)));
-  }
-
-  // ---------- The bar ----------
-  let bar, last = {};
-  function count() {
-    if (!bar || asking) return;
-    const posts = feedPosts().filter(p => p.dataset.glCat);
-    for (const [key] of CATS) {
-      const n = posts.filter(p => p.dataset.glCat === key).length;
-      const chip = bar.querySelector('.gl-chip[data-cat="' + key + '"]');
-      if (!chip) continue;
-      const badge = chip.querySelector('.gl-n');
-      if (badge.textContent !== String(n)) {
-        badge.textContent = n;
-        if (last[key] != null && n > last[key]) { chip.classList.remove('gl-bump'); void chip.offsetWidth; chip.classList.add('gl-bump'); }
-        last[key] = n;
-      }
-      chip.classList.toggle('gl-zero', n === 0);
-    }
-    const empty = bar.querySelector('.gl-empty');
-    if (empty) {
-      const n = state.pick ? posts.filter(p => p.dataset.glCat === state.pick).length : 1;
-      empty.textContent = n ? '' : 'Nothing here in what has loaded so far. Scroll and it keeps counting.';
+  // LinkedIn pins its own block in the right column (an ad and the footer links). Two pinned things would overlap, and
+  // the panel would cover the ad. So that block scrolls away like everything else; the ad itself is left as it is.
+  const checked = new WeakSet();
+  function unpin(rail) {
+    for (const e of rail.querySelectorAll('div, section')) {
+      if (checked.has(e) || panel.contains(e)) continue;
+      checked.add(e);
+      if (getComputedStyle(e).position === 'sticky') e.classList.add('gl-unpinned');
     }
   }
-
-  function drawBar() {
-    const first = feedPosts()[0];
-    if (!first || !first.parentElement) return;
-    if (!bar) bar = el('div', 'gl-bar');
-    if (bar.parentElement !== first.parentElement || bar.nextElementSibling !== first) first.parentElement.insertBefore(bar, first);
-    const key = (asking ? 'ask' : 'line') + state.want + '|' + state.pick;
-    if (bar.dataset.key === key) return count();
-    bar.dataset.key = key;
-    bar.replaceChildren();
-    asking ? drawAsk() : drawLine();
+  // As tall as the window allows, so the list scrolls inside the panel and the panel never runs off screen.
+  function fitPanel() {
+    let s = panel.parentElement;
+    while (s && s !== document.body && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement;
+    const top = s && s !== document.body ? Math.max(0, s.getBoundingClientRect().top) : 0;
+    const h = Math.max(280, innerHeight - top - 24) + 'px';
+    if (panel.style.maxHeight !== h) panel.style.maxHeight = h;
   }
 
   function brand() {
@@ -650,71 +683,128 @@
     return b;
   }
 
-  function drawLine() {
-    const head = el('div', 'gl-head');
-    head.append(brand());
-    head.append(el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'));
-    head.append(btn('gl-change', 'Edit', () => { asking = true; drawBar(); group(); }));
-    bar.append(head);
-    const chips = el('div', 'gl-chips');
-    for (const [key, name] of CATS) {
-      const c = btn('gl-chip gl-c-' + key + (state.pick === key ? ' is-on' : ''), null, () => {
-        state.pick = state.pick === key ? null : key;
-        save();
-        feedPosts().forEach(p => delete p.dataset.glOpened);
-        drawBar(); group();
-        try { bar.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
-      });
-      c.dataset.cat = key;
-      c.append(el('span', 'gl-c-name', name), el('span', 'gl-n', '0'));
-      chips.append(c);
+  function drawPanel() {
+    if (!placePanel()) return;
+    const key = (asking ? 'ask|' : 'tabs|') + state.want + '|' + state.pick;
+    if (panel.dataset.key !== key) {
+      panel.dataset.key = key;
+      panel.replaceChildren();
+      listKey = null; last = {};
+      asking ? drawAsk() : drawTabs();
     }
-    bar.append(chips);
-    const foot = el('div', 'gl-foot');
-    foot.append(el('span', 'gl-empty'));
-    if (state.pick) foot.append(btn('gl-all', 'Show everything', () => { state.pick = null; save(); drawBar(); group(); }));
-    bar.append(foot);
-    last = {};
-    count();
+    if (!asking) refresh();
+  }
+
+  function drawTabs() {
+    const head = el('div', 'gl-head');
+    head.append(brand(), el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'),
+      btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
+    const tabs = el('div', 'gl-tabs');
+    for (const [key, name] of CATS) {
+      const t = btn('gl-tab gl-t-' + key + (state.pick === key ? ' is-on' : ''), null, () => {
+        state.pick = key; save(); drawPanel();
+        panel.querySelector('.gl-list').scrollTop = 0;
+      });
+      t.dataset.cat = key;
+      t.append(el('span', 'gl-t-name', name), el('span', 'gl-n', '0'));
+      tabs.append(t);
+    }
+    panel.append(head, tabs, el('div', 'gl-list'));
+  }
+
+  // Counts on the tabs, and the cards for the tab you picked. Cards come in feed order.
+  function refresh() {
+    const posts = feedPosts().filter(p => p.dataset.glCat);
+    for (const [key] of CATS) {
+      const n = posts.filter(p => p.dataset.glCat === key).length;
+      const tab = panel.querySelector('.gl-tab[data-cat="' + key + '"]');
+      if (!tab) continue;
+      const badge = tab.querySelector('.gl-n');
+      if (badge.textContent !== String(n)) {
+        badge.textContent = n;
+        if (last[key] != null && n > last[key]) { tab.classList.remove('gl-bump'); void tab.offsetWidth; tab.classList.add('gl-bump'); }
+      }
+      last[key] = n;
+      tab.classList.toggle('gl-zero', n === 0);
+    }
+    const mine = posts.filter(p => p.dataset.glCat === state.pick && info.has(p));
+    const k = mine.map(p => p.dataset.glId + ':' + p.dataset.glWhy).join('|');
+    if (k === listKey) return;
+    listKey = k;
+    const list = panel.querySelector('.gl-list');
+    const keep = list.scrollTop;
+    list.replaceChildren(...(mine.length ? mine.map(cardFor) : [el('div', 'gl-empty', 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.')]));
+    list.scrollTop = keep;
+  }
+
+  function cardFor(p) {
+    const i = info.get(p);
+    const c = el('div', 'gl-card');
+    c.tabIndex = 0;
+    c.setAttribute('role', 'button');
+    const top = el('div', 'gl-card-top');
+    top.append(el('span', 'gl-card-who', i.author || 'Someone'));
+    if (i.href) {
+      const a = el('a', 'gl-card-apply', i.word);
+      a.href = i.href; a.target = '_blank'; a.rel = 'noopener';
+      a.onclick = e => e.stopPropagation();
+      top.append(a);
+    }
+    c.append(top);
+    if (i.first) c.append(el('div', 'gl-card-text', i.first));
+    if (i.why) c.append(el('div', 'gl-card-why gl-w-' + i.tone, i.why));
+    const go = () => jump(p);
+    c.onclick = go;
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    return c;
+  }
+
+  // Tapping a card brings its post into view and lights it up for a moment. The only time Greenlight moves the feed.
+  function jump(p) {
+    if (!p.isConnected) return;
+    p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    p.classList.remove('gl-flash'); void p.offsetWidth; p.classList.add('gl-flash');
+    setTimeout(() => p.classList.remove('gl-flash'), 1800);
   }
 
   function drawAsk() {
     const head = el('div', 'gl-head');
     head.append(brand());
-    bar.append(head);
-    bar.append(el('div', 'gl-ask-q', 'What are you looking for?'));
+    panel.append(head);
+    const box = el('div', 'gl-ask');
+    box.append(el('div', 'gl-ask-q', 'What are you looking for?'));
     const f = el('form', 'gl-field');
     const input = el('input');
-    input.placeholder = 'e.g. GTM, solutions engineer, n8n, freelance';
+    input.placeholder = 'e.g. GTM, solutions engineer, n8n';
     input.value = state.want;
     input.setAttribute('aria-label', 'What you are looking for');
     f.append(input, el('button', 'gl-go', 'Sort my feed'));
     f.onsubmit = e => { e.preventDefault(); state.want = input.value.trim(); finish(); };
-    bar.append(f);
-    bar.append(el('div', 'gl-alt-note', 'Your words decide what counts as yours. Leave it empty to sort everything.'));
+    box.append(f, el('div', 'gl-alt-note', 'Your words decide what counts as yours. Leave it empty to sort everything.'));
+    panel.append(box);
     setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (e) {} }, 0);
   }
 
   function finish() {
     asking = false; state.mode = 'set'; save();
-    feedPosts().forEach(p => { delete p.dataset.glOpened; done.delete(p); mark(p); });
-    drawBar(); group();
+    feedPosts().forEach(p => { done.delete(p); mark(p); });
+    drawPanel();
   }
 
   // ---------- Run ----------
   function tick() {
-    if (!window.__glDemo && !/^\/feed/.test(location.pathname)) { bar?.remove(); document.querySelector('.gl-tail')?.remove(); return; }
+    if (!window.__glDemo && !/^\/feed/.test(location.pathname)) { panel?.remove(); return; }
     if (!state.mode) asking = true;
-    drawBar();
-    if (asking) return;
-    feedPosts().forEach(mark);
-    group();
+    if (!CATS.some(([k]) => k === state.pick)) state.pick = 'apply';
+    if (!asking) feedPosts().forEach(mark);
+    drawPanel();
+    saveJobs();
   }
 
   // A read-only hook for checking the rules against a real feed without changing the page.
   if (window.__glProbe) {
     window.__glAPI = { state, feedPosts, postText, assess, classify, describe, relevance, extraFor, ageDays, judge, linksOf, isAd,
-      sort: (text, post) => classify(text, post ? extraFor(post) : {}) };
+      authorOf, postImage, tidyOcr, sort: (text, post) => classify(text, post ? extraFor(post) : {}) };
     return;
   }
 
@@ -726,10 +816,12 @@
       let pending = false;
       new MutationObserver(muts => {
         if (pending) return;
-        if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.className && /\bgl-/.test(n.className)))) return;
+        if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.closest?.('.gl-panel, .gl-top') || (n.className && /\bgl-/.test(n.className))))) return;
         pending = true;
         setTimeout(() => { pending = false; tick(); }, 300);
       }).observe(document.body, { childList: true, subtree: true });
+      let fit = 0;
+      addEventListener('resize', () => { clearTimeout(fit); fit = setTimeout(() => panel && drawPanel(), 200); });
     });
   });
 })();

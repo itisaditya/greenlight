@@ -1,7 +1,9 @@
 # Greenlight for LinkedIn
 
 A Chrome extension (Manifest V3) for job seekers. It reads the LinkedIn feed in the browser and sorts every post into
-four buckets: Apply, Gigs, Worth reading, Noise. Every post gets one line saying why. Tap a bucket to see only that.
+four buckets: Apply, Gigs, Worth reading, Noise. Every post gets one line saying why. A panel in LinkedIn's right column
+stays on screen while you scroll: four tabs with counts, each listing its posts as cards. Tap a card to jump to the post.
+The feed itself is never folded or hidden.
 
 ## Owner
 Builds with Claude Code, no programming background. Explain the *why* behind changes (Feynman style), briefly.
@@ -9,23 +11,31 @@ When a terminal command is needed, say what each part does.
 On product and design: think like Steve Jobs. Keep it radically simple; letting go of good ideas is the test.
 
 ## Hard rules
-- Read-only. The extension never likes, follows, comments, messages, opens links, scrolls or submits anything.
+- Read-only. The extension never likes, follows, comments, messages or submits anything, and never opens a link or
+  scrolls on its own.
 - Ads stay exactly as LinkedIn shows them: no label, not counted, never folded (LinkedIn's terms forbid obscuring ads).
-- Never hide feed posts with display:none. A folded post keeps a slim row, or LinkedIn stops loading more posts.
-  Even slim rows can leave LinkedIn's "end of feed" marker in view after a load, and LinkedIn waits for it to leave
-  and come back. nudge() handles that: while you are at the end with a bucket picked, it stretches our own tail element
-  for a moment. It never scrolls the page and stops when the end is off screen.
-- ₹0. No paid APIs, no API keys. Nothing leaves the browser.
+- Never hide or fold feed posts. The panel lists them; the feed stays whole (folding fought LinkedIn's loading, v0.11).
+- Greenlight never scrolls on its own. The one exception is yours: tapping a card brings that post into view.
+- LinkedIn pins its own block in the right column (an ad and footer links). The panel unpins it (unpin()) so the two
+  never overlap and the panel never covers the ad. The ad's content and look are untouched.
+- ₹0. No paid APIs, no API keys. Nothing leaves the browser. The picture reader (Tesseract) ships inside the extension;
+  it downloads nothing and sends nothing anywhere.
 - Never claim "this is AI-written". Report patterns and information quality.
 - Real people's posts used for testing never go into this repo.
 
 ## Structure
-- extension/engine.js    judge(text): writing quality (filler, slop patterns, specifics). Runs in browser and Node.
-- extension/linkedin.js  everything else: what a post is (opening, gig, seeker, bait), whether it's about your words,
-                         the four buckets, the bar, the lines, folding. Every LinkedIn selector is in SEL at the top.
+- extension/engine.js     judge(text): writing quality (filler, slop patterns, specifics). Runs in browser and Node.
+- extension/linkedin.js   everything else: what a post is (opening, gig, seeker, bait), whether it's about your words,
+                          the four buckets, the line on each post, the panel and its cards. Every LinkedIn selector is
+                          in SEL at the top. The panel goes in whichever column sits right of the window's middle.
 - extension/linkedin.css
-- demo/index.html        a sample feed that shows how it works
-- test_rules.js          rule tests on made-up posts: `node test_rules.js`
+- extension/background.js opens the offscreen page and passes picture requests to it.
+- extension/offscreen.html, offscreen.js
+                          the picture reader: Tesseract.js in a worker, off LinkedIn's tab. Only for posts with fewer
+                          than 15 words and one big picture (FEW_WORDS in linkedin.js). One picture at a time, each once.
+- extension/ocr/          Tesseract.js 7.0.0, its SIMD core, and English data (best_int). Apache 2.0, licences inside.
+- demo/index.html         a sample feed that shows how it works (inlines the extension's css and js; no picture reader)
+- test_rules.js           rule tests on made-up posts: `node test_rules.js`
 - build-firefox.sh, firefox/  left over from the v0.5 phone build; not kept up to date
 
 ## How a post is sorted (classify in linkedin.js)
@@ -36,4 +46,4 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
    filler, not your topics), or to Worth reading when it is about your topics.
 
 ## History
-Every version is a git tag (v0.5 to v0.11).
+Every version is a commit; most are tagged (v0.5 to v0.12).

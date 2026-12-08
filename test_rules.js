@@ -85,3 +85,20 @@ for (const t of notJobs) {
   console.log((okNJ ? 'ok  ' : 'FAIL') + ' not-a-job -> ' + r.cat + ' / ' + r.show + ' / ' + r.why + '  :: ' + t.slice(0, 60));
 }
 console.log('not-jobs ' + nj + '/' + notJobs.length);
+
+// Posts that are only a poster: the line under "#hiring" is what the picture reader read (made-up posters, read by Tesseract)
+const { tidyOcr } = window.__glAPI;
+state.want = 'GTM, solutions engineer, n8n, technical writer';
+const pictures = [
+  ['apply', "#hiring\nWE'RE HIRING\nGTM Engineer\nRemote, India\n3+ yrs - Clay, HubSpot, n8n\nApply: careers.ledgerline.io"],
+  ['apply', "#hiring\nSolutions Engineer (Presales)\nBengaluru - Hybrid\nSend your CV to jobs@orbitly.io\nn A] ( \\"],
+  ['gigs', "Freelance project\nLooking for an n8n expert\nAutomate our lead routing\nPaid, 4 weeks\nDM with your portfolio"],
+  ['noise', "#hiring\nURGENT HIRING\nWork from home\nEarn Rs 2000 per day\nNo experience needed\nComment INTERESTED"],
+];
+let pc = 0;
+for (const [want, t] of pictures) {
+  const r = classify(tidyOcr(t), {});
+  pc += r.cat === want;
+  console.log((r.cat === want ? 'ok  ' : 'FAIL') + ' picture ' + want + ' -> ' + r.cat + ' / ' + r.why);
+}
+console.log('pictures ' + pc + '/' + pictures.length);
