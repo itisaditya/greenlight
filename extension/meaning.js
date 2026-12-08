@@ -31,7 +31,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // Each of your words gets its own fingerprint. A post counts as close when it is close to any one of them:
     // one blurred fingerprint for the whole list scored a plain GTM post as far away.
     if (!fingerprints.has(msg.want)) {
-      const words = msg.want.split(/[,;]+/).map(w => w.trim()).filter(Boolean);
+      const words = msg.want.split(/;/).flatMap(w => w.includes(':') ? [w] : w.split(',')).map(w => w.trim()).filter(Boolean);
       const prints = [];
       for (const w of words) prints.push(await fingerprint(w));
       fingerprints.set(msg.want, prints);

@@ -2,8 +2,10 @@
 
 A Chrome extension (Manifest V3) for job seekers. It reads the LinkedIn feed in the browser and sorts every post into
 four buckets: Apply, Gigs, Worth reading, Noise. Every post gets one line saying why. A panel in LinkedIn's right column
-stays on screen while you scroll: four tabs with counts, each listing its posts as cards. Tap a card to jump to the post.
-The feed itself is never folded or hidden.
+stays on screen while you scroll and answers one question: is anything here worth my time? One big number, four phrases
+(3 to apply · 2 gigs · 5 worth reading · 14 skipped), and below them: openings and gigs as tickets, worth reading as
+headlines (best match first), skipped as a receipt (minutes back, reasons with counts). Tap anything to jump to the post.
+Once every worthwhile post has been on screen, it says "You're caught up". The feed itself is never folded or hidden.
 
 ## Owner
 Builds with Claude Code, no programming background. Explain the *why* behind changes (Feynman style), briefly.
@@ -44,6 +46,8 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
 - extension/meaning/      Transformers.js 3.8.1, ONNX Runtime Web's wasm, and the model files (~45 MB). NOTICE.md.
 - demo/index.html         a sample feed that shows how it works (inlines the extension's css and js; no picture reader)
 - test_rules.js           rule tests on made-up posts: `node test_rules.js`
+- tests/panel/            the panel tested hard in real Chrome: 26 made-up posts, every number checked, both a wide and a
+                          narrow window: `python3 tests/panel/tough.py 1440` (needs Playwright and Chrome)
 - build-firefox.sh, firefox/  left over from the v0.5 phone build; not kept up to date
 
 ## How a post is sorted (classify in linkedin.js)
@@ -52,10 +56,11 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
 3. An opening is yours when its title matches your words, or the family they belong to (GTM, presales, automation, docs).
 4. Anything else goes to Noise with its reason (someone looking for work, personal news, bait, selling, too short,
    filler, not your topics), or to Worth reading when it is about your topics.
-5. A Worth-reading post must also be close in meaning to one of your words (CLOSE_ENOUGH = 0.28, closeness() in
-   linkedin.js). If not, it goes to Noise: "mentions X, but not about your work". This only moves posts out of
-   Worth reading. Tested on 63 hand-sorted real posts: all 10 useful kept, 5 of 22 off-topic dropped. If the model
-   can't run, the rules alone decide.
+5. A Worth-reading post must also be close in meaning to one of your words, or to a plain description of a field your
+   words belong to (FAMILIES[].about), CLOSE_ENOUGH = 0.32. If not, it goes to Noise: "mentions X, but not about your
+   work". This only moves posts out of Worth reading. Tested on 63 hand-sorted real posts: all 10 useful kept, 7 of 22
+   off-topic dropped. If the model can't run, the rules alone decide.
+6. "Seen": a post that has been at least half on screen for 1.2 s. The panel uses it for "New" marks and "You're caught up".
 
 ## History
-Every version is a commit; most are tagged (v0.5 to v0.14).
+Every version is a commit; most are tagged (v0.5 to v0.15).

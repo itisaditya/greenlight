@@ -165,6 +165,8 @@
     if (/\bcollaborate (with (us|me) )?on (an? |our |my )?(upcoming |new |exciting )?(projects?|build)\b|\b(for|on) (my|our) (upcoming|next|ongoing|new) projects?\b/i.test(t)) s += 2;
     if (/\b(dm|send|share|email|mail)( me| us)?( with)?( your)? (portfolio|work samples|samples|examples|past work|case studies)\b/i.test(t)) s += 2;
     if (/\b(contract|freelance)\b.{0,25}\b\d+\s*(months?|weeks?|mos?)\b/i.test(t)) s += 2;
+    if (/\b\d+\s*(?:[–-]\s*\d+\s*)?(weeks?|months?)\s+(contract|project|engagement|gig)\b/i.test(t)) s += 2;
+    if (/(^|[.!\n]\s*)paid[.!]?(\s|$)/im.test(t)) s += 1;
     if (/\b(budget|payment|rate|hourly)\b.{0,20}(₹|\$|usd|inr|per hour|\/hr|negotiable)/i.test(t)) s += 1;
     if (SELLER.filter(re => re.test(t)).length) s -= 6;
     return s;
@@ -192,7 +194,7 @@
     for (const ln of t.split('\n').slice(0, 3)) {
       const m = ln.match(/^.{0,30}?\bhiring\b[ \t]*[:|–—-]?[ \t]*(?:for[ \t]+(?:the[ \t]+)?)?(.*)$/i);
       if (!m) continue;
-      const r = m[1].split(/[|•📍]|[.!?;](?:\s|$)|\s(?:to|who|for|with|in|at|from)\s/u)[0].trim();
+      const r = m[1].replace(/^[\s!.:;|–—-]+/, '').split(/[|•📍,]|[.!?;](?:\s|$)|\s(?:to|who|for|with|in|at|from)\s/u)[0].trim();
       if (r.length < 3 || r.length > 60 || /^(an?|someone|people|talent|across)\b/i.test(r) || !HAS_ROLE.test(r)) continue;
       return r;
     }
@@ -287,7 +289,8 @@
   const shortDate = ms => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
   // LinkedIn shows the age next to the author ("3d •", "2w • Edited"). Best effort; absent is fine.
-  function ageDays(post) {
+  function ageDays(post) { return ageOf(post)?.days ?? null; }
+  function ageOf(post) {
     const nodes = post.querySelectorAll('span, time, p, a, div');
     for (let i = 0; i < nodes.length && i < 400; i++) {
       const el = nodes[i];
@@ -296,7 +299,7 @@
       const t = (el.textContent || '').trim();
       if (!t || t.length > 40) continue;
       const m = t.match(/^(\d{1,2})\s?(mo|yr|m|h|d|w)\b/);
-      if (m) { const n = +m[1]; return { m: 0, h: 0, d: n, w: n * 7, mo: n * 30, yr: n * 365 }[m[2]]; }
+      if (m) { const n = +m[1]; return { days: { m: 0, h: 0, d: n, w: n * 7, mo: n * 30, yr: n * 365 }[m[2]], label: n + m[2] }; }
     }
     return null;
   }
@@ -364,18 +367,22 @@
   // A post needs 2 to be yours: one strong word, or two nearby ones.
   const FAMILIES = [
     { // Go-to-market
+      about: 'go-to-market: outbound sales, pipeline, cold email, ICP, lead generation and revenue',
       core: ['gtm', 'go to market', 'gtm engineer', 'gtm engineering', 'growth engineer', 'revops', 'revenue operations', 'sales ops', 'sales operations', 'demand gen', 'demand generation', 'head of growth', 'growth marketer', 'clay'],
       near: ['outbound', 'inbound', 'pipeline', 'lead gen', 'lead generation', 'icp', 'cold email', 'cold outreach', 'outreach', 'reply rate', 'open rate', 'crm', 'hubspot', 'salesforce', 'apollo', 'enrichment', 'b2b', 'saas', 'founder', 'startup', 'prospecting', 'conversion', 'deliverability', 'revenue', 'arr', 'mrr', 'churn', 'sales', 'quota', 'lead routing', 'account executive', 'sdr', 'bdr', 'customer success', 'abm', 'intent data', 'smartlead', 'lemlist'],
     },
     { // Presales and solutions
+      about: 'presales and solutions engineering: demos, discovery calls, POCs, RFPs and technical buyers',
       core: ['presales', 'pre sales', 'solutions engineer', 'solution engineer', 'sales engineer', 'sales engineering', 'solutions consultant', 'solution consultant', 'solutions architect', 'solution architect', 'technical sales', 'forward deployed engineer', 'value engineer', 'demo engineer', 'customer engineer'],
       near: ['demo', 'poc', 'proof of concept', 'rfp', 'discovery call', 'sales cycle', 'buyer', 'objection', 'stakeholder', 'enterprise sales', 'technical account manager'],
     },
     { // Automation and AI agents
+      about: 'business automation: workflows with n8n, Zapier and AI agents built for clients',
       core: ['n8n', 'zapier', 'make.com', 'automation', 'ai agent', 'agentic', 'workflow automation', 'ai automation', 'power automate', 'automation engineer', 'automation expert', 'automation developer', 'ai engineer', 'prompt engineer', 'langchain', 'langgraph'],
       near: ['workflow', 'automate', 'automated', 'automating', 'llm', 'claude', 'claude code', 'chatgpt', 'openai', 'anthropic', 'gemini', 'gpt', 'mcp', 'api', 'webhook', 'no code', 'low code', 'rag', 'prompt', 'prompting', 'copilot', 'cursor', 'codex', 'voice agent', 'ai model', 'voice model', 'language model', 'model provider', 'vibe coding', 'integration', 'midjourney', 'ai tool', 'airtable', 'retool', 'ai assistant'],
     },
     { // Technical writing
+      about: 'technical writing: documentation, API docs and developer guides',
       core: ['technical writer', 'technical writing', 'tech writer', 'documentation', 'api docs', 'api documentation', 'docs as code', 'developer docs', 'technical content writer', 'documentation engineer', 'content designer', 'developer advocate', 'docs engineer'],
       near: ['docs', 'openapi', 'swagger', 'developer experience', 'style guide', 'markdown', 'readme', 'knowledge base', 'release notes', 'user guide', 'mintlify', 'gitbook', 'docusaurus', 'information architecture'],
     },
@@ -406,7 +413,8 @@
       f.core.forEach(x => items.has(x) || items.set(x, 2));
       f.near.forEach(x => items.has(x) || items.set(x, 1));
     }
-    topicCache = { key: state.want, typed, list: [...items].map(([p, w]) => ({ p, w: Math.min(w, 2), mine: w === 3, re: phraseRe(p), all: new RegExp(phraseRe(p).source, 'giu') })) };
+    const abouts = FAMILIES.filter(f => typed.some(w => f.core.concat(f.near).some(x => x === w || singular(x) === singular(w)))).map(f => f.about);
+    topicCache = { key: state.want, typed, abouts, list: [...items].map(([p, w]) => ({ p, w: Math.min(w, 2), mine: w === 3, re: phraseRe(p), all: new RegExp(phraseRe(p).source, 'giu') })) };
     return topicCache;
   }
   function relevance(text) {
@@ -571,10 +579,12 @@
   // bundled and run on the reader page, measures how close each Worth-reading post is in meaning to your words.
   // Too far, and it moves to Noise. It only ever moves posts out of Worth reading, never in; openings and gigs are
   // judged by their titles, as before. If the model can't run, the rules alone decide.
-  const CLOSE_ENOUGH = 0.28;   // tested on 63 hand-sorted real posts: keeps all 10 useful ones, drops 5 of 22 off-topic.
-                               // Stricter drops more off-topic posts but starts losing useful ones; a wrong move to Noise costs more.
+  const CLOSE_ENOUGH = 0.32;   // tested on 63 hand-sorted real posts, comparing with your words and their fields' descriptions:
+                               // keeps all 10 useful ones, drops 7 of 22 off-topic. 0.34 starts losing useful ones.
   const near = { got: new Map(), wait: [], busy: false, off: false, n: 0, ms: 0 };
   const nearKey = t => state.want + '|' + t.slice(0, 600);
+  // What a post is compared with: each of your words, plus a plain description of each field your words belong to.
+  const probes = () => wantWords().concat(topicList().abouts || []).join(';');
   // A number from 0 to 1 once measured, null while waiting, '' when it can't be measured.
   function closeness(text) {
     if (near.off || !state.want || !globalThis.chrome?.runtime?.id) return '';
@@ -589,7 +599,7 @@
     if (near.busy || !near.wait.length) return;
     near.busy = true;
     const batch = near.wait.splice(0, 12);
-    const want = state.want;
+    const want = probes();
     let over = false;
     const finish = r => {
       if (over) return; over = true; clearTimeout(late);
@@ -612,9 +622,63 @@
     const links = [...post.querySelectorAll(SEL.author)].filter(a => !a.closest(SEL.text + ', .gl-top') && (a.innerText || '').trim());
     const before = box ? links.filter(a => a.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING) : [];
     const a = before[before.length - 1] || links.find(a => /•/.test(a.innerText)) || links[0];
-    return a ? a.innerText.trim().split('\n')[0].replace(/\s*•.*$/, '').trim().slice(0, 40) : '';
+    return a ? norm(a.innerText).trim().split('\n')[0].replace(/\s*•.*$/, '').trim().slice(0, 40) : '';
   }
   const firstLine = t => ((t || '').split('\n').map(s => s.trim()).find(s => words(s) >= 2) || '').slice(0, 160);
+  const clip = (s, n) => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1) > n * .6 ? s.lastIndexOf(' ', n - 1) : n - 1).replace(/[\s,.;:–-]+$/, '') + '…';
+  // The post's opening sentence, without leading emoji or decoration: what a reader sees as its headline.
+  function headline(t) {
+    const line = firstLine(t).replace(/^[^\p{L}\p{N}"“'‘(]+/u, '');
+    const sentence = (line.match(/^.{20,}?[.!?](?=\s|$)/) || [line])[0];
+    return clip(sentence.trim(), 110);
+  }
+  const minutesOf = n => Math.max(1, Math.round(n / 230));      // reading at about 230 words a minute
+  // For a gig: what they need, how long or how much, and how to answer.
+  function gigFacts(t) {
+    const sentences = t.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+    const ask = (sentences.find(x => /\b(looking for|need|needs|seeking|hiring|want(ed)?|in search of)\b/i.test(x)) || headline(t))
+      .replace(/^[^\p{L}\p{N}]+/u, '').replace(/^(freelance|contract|gig|hiring|need help)\s*[:–-]\s*/i, '').replace(/[.!]+$/, '').trim();
+    const money = (t.match(/(₹|\$|rs\.?\s?|inr\s?)\s?[\d,.]+\s?(k|l|lakh|lpa)?(\s?[–-]\s?(₹|\$)?\s?[\d,.]+\s?(k|l|lakh)?)?(\s?(\/|per)\s?(hr|hour|month|project|day))?/i) || [])[0];
+    const span = (t.match(/\b\d+\s*(?:[–-]\s*\d+\s*)?(?:weeks?|months?|days?)\b/i) || [])[0];
+    const reach = /\b(dm|inbox|message) me\b|\bdrop (me )?a (dm|message)\b|\bdm (us|me) (with|your)\b/i.test(t) ? 'They want a DM'
+      : /\bcomment\b/i.test(t) ? 'They ask for a comment' : '';
+    const proof = /\b(portfolio|work samples|samples|past work|case stud(y|ies))\b/i.test(t) ? 'with your portfolio' : '';
+    return { ask: cap(clip(ask, 96)), terms: (money || span || (/\bpaid\b/i.test(t) ? 'Paid' : '')).trim().replace(/[.,]+$/, ''), reach: [reach, proof].filter(Boolean).join(' ') };
+  }
+  // How fresh a gig is matters: the first good replies usually win it.
+  function freshness(age) {
+    if (!age) return '';
+    if (age.days <= 1) return age.label + ' ago · early';
+    if (age.days <= 4) return age.label + ' ago';
+    return age.label + ' ago · may be taken';
+  }
+  // Noise, grouped the way you'd explain it to a friend.
+  function groupOf(why, show) {
+    if (show === 'bait') return 'Bait and scams';
+    if (/^mentions /.test(why)) return 'Your topics, but not your work';
+    if (/^other (role|roles|work)/.test(why)) return 'Openings, not yours';
+    if (why === 'someone looking for work') return 'People looking for work';
+    if (why === 'personal news') return 'Personal news';
+    if (why === 'selling a service') return 'Selling something';
+    if (/^(filler|too short|little to it)/.test(why)) return 'Filler';
+    if (why === 'not about your topics') return 'Not your topics';
+    return 'Other';
+  }
+
+  // ---------- Which posts you have actually seen ----------
+  // A post counts as seen once at least half of it (or half your screen of it) has been in view for a second and a bit.
+  // This is what lets Greenlight say "you're caught up": the feed has an end, even if LinkedIn doesn't show one.
+  const SEEN_MS = 1200;
+  const seenTimer = new WeakMap();
+  const seenWatch = 'IntersectionObserver' in globalThis ? new IntersectionObserver(es => {
+    for (const e of es) {
+      const p = e.target;
+      const enough = e.isIntersecting && (e.intersectionRatio >= .5 || e.intersectionRect.height >= innerHeight * .5);
+      if (enough && !p.dataset.glSeen && !seenTimer.has(p)) {
+        seenTimer.set(p, setTimeout(() => { seenTimer.delete(p); p.dataset.glSeen = '1'; if (panel && !asking) refresh(); }, SEEN_MS));
+      } else if (!enough && seenTimer.has(p)) { clearTimeout(seenTimer.get(p)); seenTimer.delete(p); }
+    }
+  }, { threshold: [0, .25, .5, .75, 1] }) : null;
 
   function mark(post) {
     const raw = postText(post);
@@ -638,7 +702,10 @@
     if (!post.dataset.glId) post.dataset.glId = nextId++;
     if (!r.show) return;
 
-    const card = { author: authorOf(post), first: firstLine(raw) || firstLine(seen), image: !!seen };
+    if (seenWatch && !post.dataset.glWatch) { post.dataset.glWatch = '1'; seenWatch.observe(post); }
+    const age = ageOf(post);
+    const card = { author: authorOf(post), first: firstLine(raw) || firstLine(seen), image: !!seen, kind: r.cat, words: words(text),
+      age: age?.label || '', headline: headline(raw || seen) };
     const top = el('div', 'gl-top');
     if (r.show === 'job') {
       const a = r.a, d = a.d;
@@ -657,8 +724,7 @@
       if (parts.length) top.append(el('div', 'gl-facts', parts.join('  ·  ')));
       const notes = a.flags.map(f => f.words);
       if (a.routeNote) notes.unshift(a.routeNote);
-      const age = ageDays(post);
-      if (age != null && age >= 14) notes.push(Math.round(age / 7) + ' weeks old, may be filled');
+      if (age && age.days >= 14) notes.push(Math.round(age.days / 7) + ' weeks old, may be filled');
       if (first || !post.dataset.glFp) { post.dataset.glFp = fingerprint(d, text); remember(post.dataset.glFp); }
       const mem = seenJobs[post.dataset.glFp];
       if (mem && mem.days.length >= 3) notes.push('seen on ' + mem.days.length + ' days since ' + shortDate(mem.first) + ' (repeat posts can mean a ghost job)');
@@ -667,11 +733,33 @@
       if (notes.length) top.append(el('div', 'gl-notes gl-n-' + a.level, cap(notes.slice(0, 3).join(' · '))));
       card.why = [VERDICT[a.level], d.role, d.place, d.pay].filter(Boolean).join(' · ');
       card.tone = a.level;
+      card.level = a.level;
+      card.role = d.role || (a.gig ? '' : 'An opening');
+      card.pay = d.pay || '';
+      card.where = [d.place, d.exp ? d.exp + ' experience' : ''].filter(Boolean).join(' · ');
+      const warn = a.flags.filter(f => f.k !== 'real').map(f => f.words);
+      if (a.routeNote) warn.unshift(a.routeNote);
+      if (age && age.days >= 14) warn.push(Math.round(age.days / 7) + ' weeks old, may be filled');
+      card.note = warn.length ? cap(warn.slice(0, 2).join('; ')) : '';
+      card.seenTimes = mem ? mem.days.length : 1;
+      if (a.gig) {
+        const g = gigFacts(text);
+        card.role = d.role || 'A paid project';
+        card.pay = g.terms;
+        card.where = g.ask;
+        card.reach = g.reach;
+        card.fresh = freshness(age);
+        if (card.href) card.word = /^mailto:/.test(card.href) ? 'Email' : 'Open link';
+      }
     } else {
       const d = describe(r);
       top.append(line(d.kind, d.name, d.why, !!seen));
       card.why = (d.kind === 'bait' ? d.name + ' · ' : '') + (d.why || '');
       card.tone = d.kind;
+      card.reason = d.why || '';
+      card.topics = r.topics || [];
+      if (r.cat === 'read') { const c = closeness(text); card.near = typeof c === 'number' ? c : null; }
+      if (r.cat === 'noise') card.group = groupOf(r.why || '', r.show);
     }
     if (seen) card.why += ' · read from the image';
     info.set(post, card);
@@ -752,73 +840,174 @@
     if (!asking) refresh();
   }
 
+  // The panel answers one question: is anything here worth my time? One big answer, four phrases to switch between.
+  const VIEWS = {
+    apply: { color: '#1f7a4d', phrase: n => n + ' to apply', hero: n => n === 1 ? 'opening worth applying to' : 'openings worth applying to' },
+    gigs: { color: '#2b59c3', phrase: n => n + (n === 1 ? ' gig' : ' gigs'), hero: n => n === 1 ? 'paid project in your field' : 'paid projects in your field' },
+    read: { color: '#9a5b00', phrase: n => n + ' worth reading', hero: n => n === 1 ? 'post worth your time' : 'posts worth your time' },
+    noise: { color: '#3a3a3a', phrase: n => n + ' skipped', hero: () => '' },
+  };
+  let openGroup = null;   // which line of the receipt is unfolded
   function drawTabs() {
     const head = el('div', 'gl-head');
     head.append(brand(), el('span', 'gl-for', state.want ? 'for ' + state.want : 'for everything'),
       btn('gl-change', 'Edit', () => { asking = true; drawPanel(); }));
-    const tabs = el('div', 'gl-tabs');
-    for (const [key, name] of CATS) {
-      const t = btn('gl-tab gl-t-' + key + (state.pick === key ? ' is-on' : ''), null, () => {
-        state.pick = key; save(); drawPanel();
+    const hero = el('div', 'gl-hero');
+    hero.append(el('div', 'gl-hero-n'), el('div', 'gl-hero-w'), el('div', 'gl-hero-sub'));
+    const phrases = el('div', 'gl-phrases');
+    for (const [key] of CATS) {
+      const ph = btn('gl-ph' + (state.pick === key ? ' is-on' : ''), '', () => {
+        state.pick = key; openGroup = null; save(); drawPanel();
         panel.querySelector('.gl-list').scrollTop = 0;
-        const b = buddy(), badge = panel.querySelector('.gl-tab[data-cat="' + key + '"] .gl-n');
-        if (b && badge) key === 'noise' ? b.refuse(badge, 'no') : badge.textContent === '0' ? b.refuse(badge, 'empty') : b.hatch(badge);
+        const b = buddy(), n = panel.querySelector('.gl-hero-n');
+        if (b && n) key === 'noise' ? b.refuse(n, 'no') : n.textContent === '0' ? b.refuse(n, 'empty') : b.hatch(n);
       });
-      t.dataset.cat = key;
-      t.append(el('span', 'gl-t-name', name), el('span', 'gl-n', '0'));
-      tabs.append(t);
+      ph.dataset.cat = key;
+      ph.style.setProperty('--gl-c', VIEWS[key].color);
+      phrases.append(ph);
     }
-    panel.append(head, tabs, el('div', 'gl-list'));
+    const finishLine = el('div', 'gl-done');
+    panel.append(head, hero, phrases, finishLine, el('div', 'gl-list'), el('div', 'gl-foot', 'Sorted on this computer. Nothing leaves your browser.'));
   }
 
-  // Counts on the tabs, and the cards for the tab you picked. Cards come in feed order.
   function refresh() {
-    const posts = feedPosts().filter(p => p.dataset.glCat);
+    const posts = feedPosts().filter(p => p.dataset.glCat && p.dataset.glCat !== 'ad' && info.has(p));
+    const of = key => posts.filter(p => p.dataset.glCat === key);
+    const skipped = of('noise');
+    const back = minutesOf(skipped.reduce((n, p) => n + (info.get(p).words || 0), 0));
+    // Phrases, with a small bump when one grows
     for (const [key] of CATS) {
-      const n = posts.filter(p => p.dataset.glCat === key).length;
-      const tab = panel.querySelector('.gl-tab[data-cat="' + key + '"]');
-      if (!tab) continue;
-      const badge = tab.querySelector('.gl-n');
-      if (badge.textContent !== String(n)) {
-        badge.textContent = n;
+      const n = of(key).length, ph = panel.querySelector('.gl-ph[data-cat="' + key + '"]');
+      if (!ph) continue;
+      const text = VIEWS[key].phrase(n);
+      if (ph.textContent !== text) {
+        ph.textContent = text;
         if (last[key] != null && n > last[key]) {
-          tab.classList.remove('gl-bump'); void tab.offsetWidth; tab.classList.add('gl-bump');
-          if ((key === 'apply' || key === 'gigs') && buddy()) buddy().peek(badge);
+          ph.classList.remove('gl-bump'); void ph.offsetWidth; ph.classList.add('gl-bump');
+          if ((key === 'apply' || key === 'gigs') && buddy()) buddy().peek(ph);
         }
       }
       last[key] = n;
-      tab.classList.toggle('gl-zero', n === 0);
+      ph.classList.toggle('gl-zero', n === 0);
     }
-    const mine = posts.filter(p => p.dataset.glCat === state.pick && info.has(p));
-    const k = mine.map(p => p.dataset.glId + ':' + p.dataset.glWhy).join('|');
+    // The big answer for the view you picked
+    const mine = of(state.pick), v = VIEWS[state.pick];
+    const heroN = panel.querySelector('.gl-hero-n'), heroW = panel.querySelector('.gl-hero-w'), heroS = panel.querySelector('.gl-hero-sub');
+    heroN.style.color = v.color;
+    if (state.pick === 'noise') {
+      heroN.textContent = skipped.length ? back + ' min' : '0';
+      heroW.textContent = skipped.length ? 'back, from ' + skipped.length + (skipped.length === 1 ? ' post' : ' posts') + ' you didn\u2019t need' : 'Nothing skipped yet';
+      heroS.textContent = '';
+    } else {
+      heroN.textContent = String(mine.length);
+      heroW.textContent = v.hero(mine.length);
+      const fresh = mine.filter(p => !p.dataset.glSeen).length;
+      heroS.textContent = state.pick === 'read' && mine.length
+        ? 'About ' + minutesOf(mine.reduce((n, p) => n + info.get(p).words, 0)) + ' min of reading'
+        : mine.length && fresh && fresh < mine.length ? fresh + ' you haven\u2019t seen yet' : '';
+    }
+    // The finish line: everything worth your time has been in front of you
+    const worth = posts.filter(p => p.dataset.glCat !== 'noise');
+    const caught = posts.length >= 8 && worth.length > 0 && worth.every(p => p.dataset.glSeen);
+    const doneEl = panel.querySelector('.gl-done');
+    const doneText = caught ? 'You\u2019re caught up. You\u2019ve seen everything worth your time' + (skipped.length ? ', and skipped ' + back + ' min of the rest.' : '.') : '';
+    if (doneEl.textContent !== doneText) {
+      doneEl.textContent = doneText;
+      doneEl.classList.toggle('is-on', caught);
+      if (caught && buddy()) buddy().cheer(doneEl);
+    }
+    // The list, rebuilt only when what it shows has changed
+    const k = state.pick + '|' + openGroup + '|' + mine.map(p => p.dataset.glId + ':' + p.dataset.glWhy + ':' + (p.dataset.glSeen || '') + ':' + (info.get(p).near ?? '')).join('|');
     if (k === listKey) return;
     listKey = k;
     const list = panel.querySelector('.gl-list');
     const keep = list.scrollTop;
-    list.replaceChildren(...(mine.length ? mine.map(cardFor) : [el('div', 'gl-empty', 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.')]));
+    let items;
+    if (!mine.length) items = [el('div', 'gl-empty', state.pick === 'noise' ? 'Nothing skipped in what has loaded so far.' : 'Nothing here in what has loaded so far. Scroll the feed and it keeps counting.')];
+    else if (state.pick === 'apply' || state.pick === 'gigs') items = mine.map(ticket);
+    else if (state.pick === 'read') {
+      const sorted = mine.slice().sort((a, b) => (info.get(b).near ?? -1) - (info.get(a).near ?? -1));
+      items = sorted.map((p, i) => readRow(p, i === 0 && info.get(p).near != null && sorted.length > 2));
+    } else items = receipt(mine, back);
+    list.replaceChildren(...items);
     list.scrollTop = keep;
   }
 
-  function cardFor(p) {
-    const i = info.get(p);
-    const c = el('div', 'gl-card');
-    c.tabIndex = 0;
-    c.setAttribute('role', 'button');
-    const top = el('div', 'gl-card-top');
-    top.append(el('span', 'gl-card-who', i.author || 'Someone'));
+  const goTo = (p, from) => { jump(p); const line = p.querySelector(':scope > .gl-top'); if (buddy() && line) buddy().fly(from, line); };
+  function pressable(node, fn) {
+    node.tabIndex = 0;
+    node.setAttribute('role', 'button');
+    node.onclick = fn;
+    node.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === node) { e.preventDefault(); fn(); } };
+    return node;
+  }
+
+  // An opening or a gig, as a ticket: the verdict, the role and the pay above the perforation; who and one button below.
+  function ticket(p) {
+    const i = info.get(p), gig = i.kind === 'gigs';
+    const t = el('article', 'gl-ticket' + (p.dataset.glSeen ? ' is-seen' : '') + (gig ? ' is-gig' : ''));
+    const body = el('div', 'gl-tk-body');
+    const stamp = el('div', 'gl-tk-stamp gl-tk-' + (gig ? 'gig' : i.level));
+    stamp.textContent = gig ? ['Paid project', i.fresh].filter(Boolean).join(' · ')
+      : [VERDICT[i.level], i.seenTimes >= 3 ? 'seen ' + i.seenTimes + ' times' : '', i.image ? 'read from the poster' : ''].filter(Boolean).join(' · ');
+    const row = el('div', 'gl-tk-row');
+    row.append(el('div', 'gl-tk-role', i.role || 'An opening'));
+    if (i.pay) row.append(el('div', 'gl-tk-pay', i.pay));
+    body.append(stamp, row);
+    if (i.where) body.append(el('div', 'gl-tk-where', i.where));
+    if (i.note) body.append(el('div', 'gl-tk-note gl-tk-' + i.level, i.note));
+    if (gig && i.reach) body.append(el('div', 'gl-tk-reach', i.reach));
+    const stub = el('div', 'gl-tk-stub');
+    stub.append(el('div', 'gl-tk-who', [i.author || 'Someone', gig ? '' : i.age].filter(Boolean).join(' · ')));
+    if (!p.dataset.glSeen) stub.firstChild.append(el('span', 'gl-new', 'New'));
     if (i.href) {
-      const a = el('a', 'gl-card-apply', i.word);
+      const a = el('a', 'gl-tk-act', i.word);
       a.href = i.href; a.target = '_blank'; a.rel = 'noopener';
       a.onclick = e => { e.stopPropagation(); buddy()?.cheer(a); };
-      top.append(a);
+      stub.append(a);
+    } else stub.append(btn('gl-tk-act is-quiet', 'Go to post', () => goTo(p, t)));
+    t.append(body, el('div', 'gl-tk-perf'), stub);
+    return pressable(t, () => goTo(p, t));
+  }
+
+  // A post worth reading, as a headline: what it is about, its opening line, who and how long.
+  function readRow(p, best) {
+    const i = info.get(p);
+    const r = el('div', 'gl-read' + (p.dataset.glSeen ? ' is-seen' : ''));
+    r.append(el('div', 'gl-read-about', (best ? 'Best match · ' : '') + (i.topics?.length ? i.topics.join(', ') : 'Specific and to the point')));
+    r.append(el('div', 'gl-read-line', i.headline || i.first || ''));
+    const mins = minutesOf(i.words);
+    r.append(el('div', 'gl-read-meta', [i.author || 'Someone', i.age, mins > 1 ? mins + ' min read' : '', i.image ? 'read from the image' : ''].filter(Boolean).join(' · ')));
+    return pressable(r, () => goTo(p, r));
+  }
+
+  // Noise, as a receipt: the time you got back, each reason with its count. Tap a line to check what is in it.
+  function receipt(mine, back) {
+    const groups = new Map();
+    for (const p of mine) { const g = info.get(p).group || 'Other'; groups.set(g, (groups.get(g) || []).concat(p)); }
+    const box = el('div', 'gl-receipt');
+    const lines = [...groups].sort((a, b) => b[1].length - a[1].length);
+    for (const [name, ps] of lines) {
+      const open = openGroup === name;
+      const line = btn('gl-rc-line' + (open ? ' is-open' : ''), null, () => { openGroup = open ? null : name; listKey = null; refresh(); });
+      line.setAttribute('aria-expanded', String(open));
+      line.append(el('span', 'gl-rc-name', name), el('span', 'gl-rc-dots'), el('span', 'gl-rc-n', String(ps.length)));
+      box.append(line);
+      if (open) {
+        const sub = el('div', 'gl-rc-posts');
+        for (const p of ps) {
+          const i = info.get(p);
+          const r = el('div', 'gl-rc-post');
+          r.append(el('div', 'gl-rc-who', i.author || 'Someone'), el('div', 'gl-rc-line2', i.headline || i.first || ''), el('div', 'gl-rc-why', i.reason));
+          sub.append(pressable(r, () => goTo(p, r)));
+        }
+        box.append(sub);
+      }
     }
-    c.append(top);
-    if (i.first) c.append(el('div', 'gl-card-text', i.first));
-    if (i.why) c.append(el('div', 'gl-card-why gl-w-' + i.tone, i.why));
-    const go = () => { jump(p); const line = p.querySelector(':scope > .gl-top'); if (buddy() && line) buddy().fly(c, line); };
-    c.onclick = go;
-    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
-    return c;
+    const total = el('div', 'gl-rc-total');
+    total.append(el('span', null, 'Skipped'), el('span', null, String(mine.length)));
+    box.append(el('div', 'gl-rc-cut'), total);
+    return [box];
   }
 
   // Tapping a card brings its post into view and lights it up for a moment. The only time Greenlight moves the feed.

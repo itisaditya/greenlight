@@ -12,9 +12,15 @@ A Chrome extension for job seekers. It reads your LinkedIn feed and sorts every 
 Each post gets one line that says why it's in its bucket, e.g. `Noise · other role: Data Engineer` or
 `Bait · wants you to comment instead of applying`.
 
-A panel in LinkedIn's right column stays on screen while you scroll: four tabs with live counts. Each tab lists its
-posts as cards (who posted, the first line, why it's there, an Apply button when there's a way to apply). Tap a card
-and the feed jumps to that post. The feed itself is never folded or hidden.
+A panel in LinkedIn's right column stays on screen while you scroll and answers one question: *is anything here worth
+my time?* One big number, then four phrases you can tap: `3 to apply · 2 gigs · 5 worth reading · 14 skipped`.
+- **Openings and gigs are tickets:** the verdict, the role and the pay; who posted and one button. Gigs also say what
+  they need, how long or how much, how fresh ("5h ago · early") and how to answer.
+- **Worth reading is a list of headlines,** best match first.
+- **Skipped is a receipt:** the minutes you got back and each reason with its count. Tap a line to check it.
+- **You're caught up:** once every post worth your time has been on your screen, Greenlight says so.
+
+Tap anything and the feed jumps to that post. The feed itself is never folded or hidden.
 
 Keywords alone let in posts that only mention your topics (every AI-news post, if your words include "AI agent").
 So each Worth-reading post is also checked for meaning by a small model bundled in the extension
@@ -27,7 +33,7 @@ refuses to come out for Noise, flies to the post you tap, and cheers when you ap
 Posts that are just a poster ("We're hiring" on an image, a few words of caption) get their picture read by
 [Tesseract](https://github.com/naptha/tesseract.js), which ships inside the extension and runs on your computer.
 
-**Version:** 0.14 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
+**Version:** 0.15 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
 
 ## Why
 LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
@@ -69,6 +75,9 @@ Everything else is in `extension/linkedin.js`; every LinkedIn selector sits in `
 
 ## Testing
 - `node test_rules.js` runs 40 rule tests on made-up posts, including four "poster" posts as Tesseract reads them.
+- `python3 tests/panel/tough.py` loads the extension in real Chrome on a made-up feed of 26 posts and checks every
+  number the panel shows: buckets (25/25 right), counts, the receipt's sum, gig details, "seen" and "caught up", that
+  the ad is untouched and never covered, in a wide and a narrow window. v0.15: all checks pass.
 - v0.11 was checked read-only against 117 hand-labelled real posts (kept out of the repo). On 56 posts the rules
   hadn't seen: v0.10 sorted 73% correctly, v0.11 77%. Job verdicts on posts that weren't openings: 10 → 0.
 - v0.11.1, live on 30 new feed posts labelled blind: 21 of 22 organic posts in the right bucket, 8 of 8 ads untouched.
