@@ -126,3 +126,21 @@
 .gl-l-read .gl-l-name { color: #b26a00; }
 .gl-l-noise .gl-l-name { color: #6b6b6b; }
 .gl-l-bait .gl-l-name, .gl-l-bait .gl-l-why { color: #b42318; }
+
+/* ---------- The buddy (an experiment; off unless you tap the green light) ---------- */
+button.gl-mark { all: unset; cursor: pointer; width: 16px; height: 16px; border-radius: 5px; background: #10241a; position: relative; flex: none; }
+button.gl-mark:focus-visible { outline: 2px solid #1f7a4d; outline-offset: 2px; }
+button.gl-mark.is-awake::after { animation: gl-awake 2.6s ease-in-out infinite; }
+@keyframes gl-awake { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+.gl-buddy-layer { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+.gl-b { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.gl-b svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.gl-b .gl-b-bod { transform-box: fill-box; transform-origin: 50% 100%; }
+.gl-b .gl-b-blink, .gl-b .gl-b-look { transform-box: view-box; transform-origin: 24px 28px; }
+.gl-b-sit { pointer-events: auto; cursor: pointer; z-index: 2; animation: gl-b-breathe 2.4s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes gl-b-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97); } }
+.gl-top.gl-b-perch { position: relative; padding-right: 52px; }
+.gl-b-crack { position: absolute; pointer-events: none; }
+.gl-b-crack svg { display: block; overflow: visible; }
+.gl-n.gl-b-half { position: absolute; margin: 0; pointer-events: none; }
+.gl-b-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #34c472; box-shadow: 0 0 6px rgba(52,196,114,.8); pointer-events: none; }

@@ -34,7 +34,9 @@
   };
   const KEY = 'glLinkedIn9', JOBS = 'glJobsSeen9';
 
-  let state = { mode: null, want: '', pick: 'apply', learned: {} }; // pick: which tab the panel shows
+  let state = { mode: null, want: '', pick: 'apply', learned: {}, buddy: false }; // pick: which tab the panel shows
+  // The buddy (buddy.js) is an experiment: off until you tap the green light next to "Greenlight".
+  const buddy = () => state.buddy && globalThis.GreenlightBuddy && !GreenlightBuddy.calm ? GreenlightBuddy : null;
   let seenJobs = {};                                    // job fingerprint -> { first: ms, days: ['YYYY-MM-DD'] }
   let asking = false;
   const save = () => store.set(KEY, state);
@@ -646,6 +648,7 @@
       if (a.applyHref) {
         const link = el('a', 'gl-apply', a.applyWord);
         link.href = a.applyHref; link.target = '_blank'; link.rel = 'noopener';
+        link.addEventListener('click', () => buddy()?.cheer(link));
         head.append(link);
         card.href = a.applyHref; card.word = a.applyWord;
       }
@@ -724,7 +727,16 @@
 
   function brand() {
     const b = el('span', 'gl-brand');
-    b.append(el('span', 'gl-mark'), el('span', 'gl-name', 'Greenlight'));
+    const mark = btn('gl-mark' + (state.buddy ? ' is-awake' : ''), null, () => {
+      state.buddy = !state.buddy; save();
+      mark.classList.toggle('is-awake', state.buddy);
+      mark.setAttribute('aria-pressed', String(state.buddy));
+      if (globalThis.GreenlightBuddy) state.buddy ? GreenlightBuddy.wake(mark) : GreenlightBuddy.sleep(mark);
+    });
+    mark.setAttribute('aria-label', 'Greenlight buddy');
+    mark.setAttribute('aria-pressed', String(!!state.buddy));
+    mark.title = 'Tap to wake the buddy (an experiment)';
+    b.append(mark, el('span', 'gl-name', 'Greenlight'));
     return b;
   }
 
@@ -749,6 +761,8 @@
       const t = btn('gl-tab gl-t-' + key + (state.pick === key ? ' is-on' : ''), null, () => {
         state.pick = key; save(); drawPanel();
         panel.querySelector('.gl-list').scrollTop = 0;
+        const b = buddy(), badge = panel.querySelector('.gl-tab[data-cat="' + key + '"] .gl-n');
+        if (b && badge) key === 'noise' ? b.refuse(badge, 'no') : badge.textContent === '0' ? b.refuse(badge, 'empty') : b.hatch(badge);
       });
       t.dataset.cat = key;
       t.append(el('span', 'gl-t-name', name), el('span', 'gl-n', '0'));
@@ -767,7 +781,10 @@
       const badge = tab.querySelector('.gl-n');
       if (badge.textContent !== String(n)) {
         badge.textContent = n;
-        if (last[key] != null && n > last[key]) { tab.classList.remove('gl-bump'); void tab.offsetWidth; tab.classList.add('gl-bump'); }
+        if (last[key] != null && n > last[key]) {
+          tab.classList.remove('gl-bump'); void tab.offsetWidth; tab.classList.add('gl-bump');
+          if ((key === 'apply' || key === 'gigs') && buddy()) buddy().peek(badge);
+        }
       }
       last[key] = n;
       tab.classList.toggle('gl-zero', n === 0);
@@ -792,13 +809,13 @@
     if (i.href) {
       const a = el('a', 'gl-card-apply', i.word);
       a.href = i.href; a.target = '_blank'; a.rel = 'noopener';
-      a.onclick = e => e.stopPropagation();
+      a.onclick = e => { e.stopPropagation(); buddy()?.cheer(a); };
       top.append(a);
     }
     c.append(top);
     if (i.first) c.append(el('div', 'gl-card-text', i.first));
     if (i.why) c.append(el('div', 'gl-card-why gl-w-' + i.tone, i.why));
-    const go = () => jump(p);
+    const go = () => { jump(p); const line = p.querySelector(':scope > .gl-top'); if (buddy() && line) buddy().fly(c, line); };
     c.onclick = go;
     c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     return c;
@@ -861,7 +878,7 @@
       let pending = false;
       new MutationObserver(muts => {
         if (pending) return;
-        if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.closest?.('.gl-panel, .gl-top') || (n.className && /\bgl-/.test(n.className))))) return;
+        if (muts.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.closest?.('.gl-panel, .gl-top, .gl-buddy-layer') || (n.className && /\bgl-/.test(n.className))))) return;
         pending = true;
         setTimeout(() => { pending = false; tick(); }, 300);
       }).observe(document.body, { childList: true, subtree: true });

@@ -29,6 +29,10 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
                           the four buckets, the line on each post, the panel and its cards. Every LinkedIn selector is
                           in SEL at the top. The panel goes in whichever column sits right of the window's middle.
 - extension/linkedin.css
+- extension/buddy.js      an experiment, off by default: tap the green light next to "Greenlight" to wake a small
+                          creature that hatches out of the counts, refuses Noise, flies to the post you tap and
+                          cheers on Apply. One SVG, moved with the browser's animation engine (transform and opacity
+                          only), no library. Does nothing when the system asks for reduced motion.
 - extension/background.js opens the offscreen page and passes picture requests to it.
 - extension/offscreen.html, offscreen.js
                           the picture reader: Tesseract.js in a worker, off LinkedIn's tab. Only for posts with fewer
@@ -54,4 +58,4 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
    can't run, the rules alone decide.
 
 ## History
-Every version is a commit; most are tagged (v0.5 to v0.13).
+Every version is a commit; most are tagged (v0.5 to v0.14).

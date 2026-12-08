@@ -21,10 +21,13 @@ So each Worth-reading post is also checked for meaning by a small model bundled 
 ([all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) via Transformers.js). Posts that
 aren't close to any of your words move to Noise, with the reason.
 
+**Experiment:** tap the green light next to "Greenlight" to wake a small buddy. It hatches out of a tab's count,
+refuses to come out for Noise, flies to the post you tap, and cheers when you apply. Off by default; a few KB, no library.
+
 Posts that are just a poster ("We're hiring" on an image, a few words of caption) get their picture read by
 [Tesseract](https://github.com/naptha/tesseract.js), which ships inside the extension and runs on your computer.
 
-**Version:** 0.13 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
+**Version:** 0.14 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
 
 ## Why
 LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
