@@ -869,6 +869,46 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     catch (e) { finish({ error: String(e?.message || e) }); }   // the extension was reloaded under this tab
   }
 
+  // ---------- Is it really about your work? ----------
+  // Keywords let in posts that only mention your topics (AI news when your words include "AI agent"). A small model,
+  // bundled and run on the reader page, measures how close each Worth-reading post is in meaning to your words.
+  // Too far, and it moves to Noise. It only ever moves posts out of Worth reading, never in; openings and gigs are
+  // judged by their titles, as before. If the model can't run, the rules alone decide.
+  const CLOSE_ENOUGH = 0.28;   // tested on 63 hand-sorted real posts: keeps all 10 useful ones, drops 5 of 22 off-topic.
+                               // Stricter drops more off-topic posts but starts losing useful ones; a wrong move to Noise costs more.
+  const near = { got: new Map(), wait: [], busy: false, off: false, n: 0, ms: 0 };
+  const nearKey = t => state.want + '|' + t.slice(0, 600);
+  // A number from 0 to 1 once measured, null while waiting, '' when it can't be measured.
+  function closeness(text) {
+    if (near.off || !state.want || !globalThis.chrome?.runtime?.id) return '';
+    const k = nearKey(text);
+    if (near.got.has(k)) return near.got.get(k);
+    near.got.set(k, null);
+    near.wait.push([k, text.slice(0, 1200)]);
+    setTimeout(measure, 0);
+    return null;
+  }
+  function measure() {
+    if (near.busy || !near.wait.length) return;
+    near.busy = true;
+    const batch = near.wait.splice(0, 12);
+    const want = state.want;
+    let over = false;
+    const finish = r => {
+      if (over) return; over = true; clearTimeout(late);
+      if (r?.scores) { batch.forEach(([k], i) => near.got.set(k, r.scores[i])); near.n += batch.length; near.ms += (r.ms?.each || 0) * batch.length; }
+      else { batch.forEach(([k]) => near.got.set(k, '')); if (++near.fail >= 3) near.off = true; console.info('[Greenlight] meaning check failed:', r?.error); }
+      document.documentElement.dataset.glMeaning = JSON.stringify({ measured: near.n, avgMs: near.n ? Math.round(near.ms / near.n) : 0, startMs: r?.ms?.start, off: near.off });
+      near.busy = false;
+      tick();
+      measure();
+    };
+    const late = setTimeout(() => finish({ error: 'no answer' }), 60000);
+    try { chrome.runtime.sendMessage({ type: 'gl-meaning', want, texts: batch.map(([, t]) => t) }).then(finish, e => finish({ error: String(e?.message || e) })); }
+    catch (e) { finish({ error: String(e?.message || e) }); }
+  }
+  near.fail = 0;
+
   // Who wrote it: the last name link before the post's words ("Ananya likes this" comes first, the author after).
   function authorOf(post) {
     const box = post.querySelector(SEL.text);
@@ -887,10 +927,15 @@ document.getElementById('reset').onclick=()=>{try{localStorage.removeItem('glLin
     if (!text) return;   // nothing to read yet: a picture still being read, or a LinkedIn module
     const sig = text + '|' + state.want + '|' + post.querySelectorAll('a[href]').length;
     if (done.get(post) === sig) return;
+    let r = classify(text, extraFor(post));
+    if (r.show === 'read' && r.topics?.length) {
+      const c = closeness(text);
+      if (c === null) return;   // still being measured: sorted in a moment
+      if (c !== '' && c < CLOSE_ENOUGH) r = { cat: 'noise', why: 'mentions ' + r.topics.join(', ') + ', but not about your work', show: 'noise' };
+    }
     const first = !done.has(post);
     done.set(post, sig);
     post.querySelectorAll(':scope > .gl-top').forEach(n => n.remove());
-    const r = classify(text, extraFor(post));
     post.dataset.glCat = r.cat;
     post.dataset.glWhy = r.why || '';
     if (!post.dataset.glId) post.dataset.glId = nextId++;

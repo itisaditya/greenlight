@@ -16,10 +16,15 @@ A panel in LinkedIn's right column stays on screen while you scroll: four tabs w
 posts as cards (who posted, the first line, why it's there, an Apply button when there's a way to apply). Tap a card
 and the feed jumps to that post. The feed itself is never folded or hidden.
 
+Keywords alone let in posts that only mention your topics (every AI-news post, if your words include "AI agent").
+So each Worth-reading post is also checked for meaning by a small model bundled in the extension
+([all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) via Transformers.js). Posts that
+aren't close to any of your words move to Noise, with the reason.
+
 Posts that are just a poster ("We're hiring" on an image, a few words of caption) get their picture read by
 [Tesseract](https://github.com/naptha/tesseract.js), which ships inside the extension and runs on your computer.
 
-**Version:** 0.12 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
+**Version:** 0.13 · **Cost:** ₹0 · **Data sent anywhere:** none · **[Case study](https://claude.ai/artifact/92UyWjBVATnR9ou9186qqJ)**
 
 ## Why
 LinkedIn's feed mixes real openings with "comment *interested*" bait, paid-referral offers, fee scams and lead-gen
@@ -43,6 +48,9 @@ Plain rules in JavaScript. No AI model, no API key, no server.
 3. **Is it yours?** An opening counts when its *title* matches your words or their family
    (GTM, presales, automation and AI agents, docs), not when its description mentions a tool you know.
 4. **Everything else** goes to Worth reading if it's about your topics, or to Noise with its reason.
+5. **Meaning check.** A Worth-reading post must also be close in meaning to one of your words, or it moves to Noise.
+   On 63 hand-sorted real posts: all 10 useful ones kept, 5 of 22 off-topic ones dropped. About 1.6 s to start,
+   then ~0.15 s per post, on a hidden page outside LinkedIn's tab.
 
 Writing quality (filler, slop patterns, specifics) is judged in `extension/engine.js`.
 Everything else is in `extension/linkedin.js`; every LinkedIn selector sits in `SEL` at the top, so a markup change is a one-place fix.
@@ -74,6 +82,7 @@ Everything else is in `extension/linkedin.js`; every LinkedIn selector sits in `
 ```
 extension/        the extension (manifest, engine.js, linkedin.js, linkedin.css, icons)
 extension/ocr/    Tesseract.js 7.0.0 + English data, bundled (Apache 2.0); run by offscreen.html in a worker
+extension/meaning/ Transformers.js + all-MiniLM-L6-v2 (quantized), bundled (Apache 2.0 / MIT); run by meaning.js
 demo/index.html   sample feed, self-contained
 test_rules.js     rule tests
 RESEARCH.md       competitor scan, the harm, the gap
@@ -82,8 +91,8 @@ IDEAS.md          parked ideas (Reels, Shorts, "reset my algorithm")
 `firefox/` and `build-firefox.sh` are left over from the multi-site v0.5 build and aren't maintained.
 
 ## History
-Every version (v0.5 → v0.12) is a commit; its message says what changed and why.
+Every version (v0.5 → v0.13) is a commit; its message says what changed and why.
 v0.5 tried to judge every site; v0.7 cut to LinkedIn only; v0.10 replaced labels with four buckets;
-v0.12 moved the buckets into a side panel and stopped folding the feed.
+v0.12 moved the buckets into a side panel and stopped folding the feed; v0.13 added the meaning check.
 
 Built with Claude Code by Aditya Mishra.

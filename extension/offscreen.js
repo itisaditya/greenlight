@@ -18,7 +18,7 @@ const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() 
 
 let line = Promise.resolve();   // one picture at a time
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.target !== 'gl-reader') return;
+  if (msg?.target !== 'gl-reader' || msg.type !== 'gl-ocr') return;
   line = line.then(() => read(msg.url)).then(reply, e => reply({ error: String(e?.message || e) }));
   return true;
 });

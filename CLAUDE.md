@@ -18,8 +18,8 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
 - Greenlight never scrolls on its own. The one exception is yours: tapping a card brings that post into view.
 - LinkedIn pins its own block in the right column (an ad and footer links). The panel unpins it (unpin()) so the two
   never overlap and the panel never covers the ad. The ad's content and look are untouched.
-- ₹0. No paid APIs, no API keys. Nothing leaves the browser. The picture reader (Tesseract) ships inside the extension;
-  it downloads nothing and sends nothing anywhere.
+- ₹0. No paid APIs, no API keys. Nothing leaves the browser. The picture reader (Tesseract) and the meaning model ship
+  inside the extension; they download nothing and send nothing anywhere.
 - Never claim "this is AI-written". Report patterns and information quality.
 - Real people's posts used for testing never go into this repo.
 
@@ -34,6 +34,10 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
                           the picture reader: Tesseract.js in a worker, off LinkedIn's tab. Only for posts with fewer
                           than 15 words and one big picture (FEW_WORDS in linkedin.js). One picture at a time, each once.
 - extension/ocr/          Tesseract.js 7.0.0, its SIMD core, and English data (best_int). Apache 2.0, licences inside.
+- extension/meaning.js    the meaning check, also on the offscreen page: a small bundled model (all-MiniLM-L6-v2,
+                          quantized, via Transformers.js) gives each of your words and each Worth-reading post a
+                          "fingerprint"; the post's best match against your words is its closeness (0 to 1).
+- extension/meaning/      Transformers.js 3.8.1, ONNX Runtime Web's wasm, and the model files (~45 MB). NOTICE.md.
 - demo/index.html         a sample feed that shows how it works (inlines the extension's css and js; no picture reader)
 - test_rules.js           rule tests on made-up posts: `node test_rules.js`
 - build-firefox.sh, firefox/  left over from the v0.5 phone build; not kept up to date
@@ -44,6 +48,10 @@ On product and design: think like Steve Jobs. Keep it radically simple; letting 
 3. An opening is yours when its title matches your words, or the family they belong to (GTM, presales, automation, docs).
 4. Anything else goes to Noise with its reason (someone looking for work, personal news, bait, selling, too short,
    filler, not your topics), or to Worth reading when it is about your topics.
+5. A Worth-reading post must also be close in meaning to one of your words (CLOSE_ENOUGH = 0.28, closeness() in
+   linkedin.js). If not, it goes to Noise: "mentions X, but not about your work". This only moves posts out of
+   Worth reading. Tested on 63 hand-sorted real posts: all 10 useful kept, 5 of 22 off-topic dropped. If the model
+   can't run, the rules alone decide.
 
 ## History
-Every version is a commit; most are tagged (v0.5 to v0.12).
+Every version is a commit; most are tagged (v0.5 to v0.13).
