@@ -71,7 +71,7 @@ IDEAS.md          parked ideas (Reels, Shorts, "reset my algorithm")
 `firefox/` and `build-firefox.sh` are left over from the multi-site v0.5 build and aren't maintained.
 
 ## History
-Every version is a git tag, v0.5 → v0.11.1. Read the commit messages for what changed and why.
+Every version (v0.5 → v0.11.1) is a commit; its message says what changed and why.
 v0.5 tried to judge every site; v0.7 cut to LinkedIn only; v0.10 replaced labels with four buckets.
 
 Built with Claude Code by Aditya Mishra.
