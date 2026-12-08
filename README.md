@@ -10,7 +10,7 @@ A Chrome extension for job seekers. It reads your LinkedIn feed and sorts every 
 | **Noise** | Everything else, with the reason: other role, someone looking for work, personal news, bait, selling, too short, filler, not your topics |
 
 Each post gets one line that says why it's in its bucket, e.g. `Noise · other role: Data Engineer` or
-`Bait · asks you to comment instead of applying`.
+`Bait · wants you to comment instead of applying`.
 
 A panel in LinkedIn's right column stays on screen while you scroll: four tabs with live counts. Each tab lists its
 posts as cards (who posted, the first line, why it's there, an Apply button when there's a way to apply). Tap a card

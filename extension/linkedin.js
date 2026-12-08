@@ -72,9 +72,9 @@
     ['scam', /\b(earn|income|salary)\b.{0,25}\b(daily|per day|a day|per week)\b|\bno (interview|experience)\b.{0,15}\b(needed|required)\b.{0,60}(₹|salary|lpa|per month)/i,
       'too-good pay for no experience'],
     ['fake', /\bcomment\s+(["“'‘#]?[\w-]+["”'’]?\s+)?(or\s+)?["“'‘]?(interested|yes|hiring|cv|resume|referral|done|apply)\b|\b(drop|share|comment) (your )?(cv|resume|email|mail id|email id)s?\s*(in|below)\s*(the )?comments?|\btype\s+["“'‘]?interested\b/i,
-      'asks you to comment instead of applying'],
+      'wants you to comment instead of applying'],
     ['fake', /\b(must|need to|make sure|kindly)\b.{0,20}\bfollow\b|\bfollow (me|us)\b.{0,25}\b(to|for|and)\b.{0,25}\b(dm|referral|details|link|updates|jobs)\b/i,
-      'wants a follow before you get details'],
+      'wants you to follow before you get details'],
     ['check', /forms\.gle\/|docs\.google\.com\/forms/i, 'applies through a Google Form, not a careers page'],
     ['check', /\b(dm|inbox|message) me\b|\bdrop (me )?a (dm|message)\b|\bin my (dm|inbox)\b/i, 'asks you to DM for details'],
     ['check', /\bwhatsapp (your |me your )?(cv|resume)\b|\+91[\s-]?\d{5}[\s-]?\d{5}.{0,25}whatsapp|whatsapp.{0,25}\+91/i, 'wants your CV on WhatsApp'],
@@ -345,14 +345,14 @@
   const GATED = /\b(i'?ll|i will|we'?ll|we will)\s+(send|dm|share|message|email|drop|give)\b|\bso (i|we) can (send|dm|share)\b|\b(to get|to receive|to unlock|for (instant )?access)\b|\band get (it|the|a|your)\b/i;
   function catchLine(text) {
     const asks = [];
-    if (/\bcomment\s+["“'‘]([\w-]{1,20})["”'’]|\bdrop (a|an|your) ["“'‘]?\w+["”'’]? (below|in the comments)|\btype ["“'‘]?\w+["”'’]? (below|in the comments)/i.test(text) || /\b[Cc]omment\s+[A-Z0-9][A-Z0-9-]{1,19}\b/.test(text)) asks.push('a comment');
-    if (/\bfollow (me|for more|\w+ for)|must be following|make sure (you'?re|you are) following/i.test(text)) asks.push('a follow');
-    if (/\b(repost|reshare)\b|♻️/i.test(text)) asks.push('a repost');
+    if (/\bcomment\s+["“'‘]([\w-]{1,20})["”'’]|\bdrop (a|an|your) ["“'‘]?\w+["”'’]? (below|in the comments)|\btype ["“'‘]?\w+["”'’]? (below|in the comments)/i.test(text) || /\b[Cc]omment\s+[A-Z0-9][A-Z0-9-]{1,19}\b/.test(text)) asks.push('comment');
+    if (/\bfollow (me|for more|\w+ for)|must be following|make sure (you'?re|you are) following/i.test(text)) asks.push('follow');
+    if (/\b(repost|reshare)\b|♻️/i.test(text)) asks.push('repost');
     if (!asks.length || !GATED.test(text)) return null;   // "drop your take in the comments" is a question, not a gate
     let prize = (text.match(/\b(pdf|guide|template|checklist|roadmap|notes|cheat ?sheet|e-?book|playbook|resources?|course|swipe file|blueprint|workflow|prompts?|database|list)\b/i) || [])[0];
     if (!prize) return null;
     prize = /^pdf$/i.test(prize) ? 'PDF' : prize.toLowerCase();
-    let line = 'wants ' + (asks.length < 2 ? asks[0] : asks.slice(0, -1).join(', ') + ' and ' + asks[asks.length - 1]) + ' before you get the ' + prize;
+    let line = 'wants you to ' + (asks.length < 2 ? asks[0] : asks.slice(0, -1).join(', ') + ' and ' + asks[asks.length - 1]) + ' to get the ' + prize;
     if (/\bfree\b/i.test(text)) line += '. "Free" posts like this often lead to a paid course';
     return line;
   }
